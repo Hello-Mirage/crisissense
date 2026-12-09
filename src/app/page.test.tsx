@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import HomePage from "./page";
 
 vi.mock("leaflet", () => {
@@ -17,27 +17,14 @@ vi.mock("leaflet", () => {
 });
 
 describe("HomePage integration", () => {
-  beforeEach(() => {
-    window.sessionStorage.clear();
-  });
-
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("gates behind Admin Login, then supports Simulate Night, offline fallback, Settings, and alerts", async () => {
+  it("opens directly into Krisis console, supports Simulate Night, Verified map tab, offline fallback, Settings, and alerts", async () => {
     const fetchMock = vi
       .fn()
-      // 1. /api/auth login
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          authenticated: true,
-          operatorName: "Control Room Admin",
-          role: "Control Room Admin",
-        }),
-      })
-      // 2. /api/triage Analyze (8) from Simulate Night
+      // 1. /api/triage Analyze (8) from Simulate Night
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
@@ -103,9 +90,9 @@ describe("HomePage integration", () => {
           ],
         }),
       })
-      // 3. Offline failure on manual Analyze -> triggers client deterministic fallback
+      // 2. Offline failure on manual Analyze -> triggers client deterministic fallback
       .mockRejectedValueOnce(new Error("Server unreachable"))
-      // 4. GET /api/integrations when opening Settings
+      // 3. GET /api/integrations when opening Settings
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
@@ -113,7 +100,7 @@ describe("HomePage integration", () => {
           whatsappEnvConfigured: false,
         }),
       })
-      // 5. POST /api/integrations Test Both
+      // 4. POST /api/integrations Test Both
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
@@ -128,7 +115,7 @@ describe("HomePage integration", () => {
           ],
         }),
       })
-      // 6. POST /api/integrations Telegram Alert from detail sheet
+      // 5. POST /api/integrations Telegram Alert from detail sheet
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
@@ -143,26 +130,16 @@ describe("HomePage integration", () => {
           ],
         }),
       })
-      // 7. GET /api/eval offline failure
+      // 6. GET /api/eval offline failure
       .mockRejectedValueOnce(new Error("Offline"));
 
     vi.stubGlobal("fetch", fetchMock);
 
     render(<HomePage />);
 
-    // Login screen appears first
     expect(
-      screen.getByText(/Control Room Admin Access/i)
+      screen.getByRole("heading", { level: 1, name: "Krisis" })
     ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Fill demo key" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: "Simulate night" })
-      ).toBeInTheDocument();
-    });
 
     // Simulate night pastes 8 lines and waits for Analyze (8)
     fireEvent.click(screen.getByRole("button", { name: "Simulate night" }));
@@ -182,6 +159,18 @@ describe("HomePage integration", () => {
     // Keyboard shortcut c confirms card
     fireEvent.keyDown(window, { key: "c" });
     expect(screen.getByText("Confirmed by operator")).toBeInTheDocument();
+
+    // Switch to Verified map tab, verify map renders, then return to Triage console
+    fireEvent.click(screen.getByRole("tab", { name: /Verified map/i }));
+    await waitFor(
+      () => {
+        expect(
+          screen.getByRole("region", { name: /Verified map/i })
+        ).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
+    fireEvent.click(screen.getByRole("tab", { name: /Triage console/i }));
 
     // Manual message triggers offline fallback when fetch fails
     const textbox = screen.getByRole("textbox", { name: /Citizen message/i });
@@ -208,7 +197,7 @@ describe("HomePage integration", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
 
-    // Toggle dark mode, switch to Ranked tab, navigate queue with j/k, select row, edit/save, send alert, and reject
+    // Toggle dark mode, switch to Ranked tab, navigate with j/k, select row, edit/save, send alert
     fireEvent.click(screen.getByRole("button", { name: /Switch light or dark/i }));
     fireEvent.click(screen.getByRole("tab", { name: /Ranked/i }));
     fireEvent.keyDown(window, { key: "j" });
@@ -224,7 +213,7 @@ describe("HomePage integration", () => {
       expect(screen.getByText(/Coordinator alert preview/i)).toBeInTheDocument();
     });
 
-    // Switch to Needs verification, select a row, then back to Ranked, reject with 'r', then Hindi UI, then Trust Panel error
+    // Switch to Needs verification, navigate, reject on Ranked, then Hindi UI, then Trust Panel error
     fireEvent.click(screen.getByRole("tab", { name: /Needs verification/i }));
     fireEvent.keyDown(window, { key: "j" });
     fireEvent.click(screen.getByRole("tab", { name: /Ranked/i }));
@@ -235,9 +224,5 @@ describe("HomePage integration", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("Offline");
     });
-
-    // Lock / Sign out returns to login gate
-    fireEvent.click(screen.getByRole("button", { name: "लॉक" }));
-    expect(screen.getByText(/Control Room Admin Access/i)).toBeInTheDocument();
   });
 });

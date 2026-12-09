@@ -76,7 +76,7 @@ export interface LocaleStrings {
   mergedHeading: string;
   emptyQueue: string;
   settingsLabel: string;
-  signOutLabel: string;
+  consoleTab: string;
   alertCoordinatorLabel: string;
 }
 
@@ -113,7 +113,7 @@ export const LOCALE_STRINGS: Record<SupportedLocale, LocaleStrings> = {
     mergedHeading: "Merged reports",
     emptyQueue: "Nothing here yet. Paste a message above, or run Simulate night.",
     settingsLabel: "Settings",
-    signOutLabel: "Lock",
+    consoleTab: "Triage console",
     alertCoordinatorLabel: "Alert coordinator",
   },
   hi: {
@@ -147,7 +147,7 @@ export const LOCALE_STRINGS: Record<SupportedLocale, LocaleStrings> = {
     mergedHeading: "मिलाई गई रिपोर्ट",
     emptyQueue: "अभी कोई रिपोर्ट नहीं है। ऊपर संदेश लिखें या सिमुलेशन चलाएं।",
     settingsLabel: "सेटिंग्स",
-    signOutLabel: "लॉक",
+    consoleTab: "ट्राइएज कंसोल",
     alertCoordinatorLabel: "समन्वयक को अलर्ट",
   },
   bn: {
@@ -181,7 +181,7 @@ export const LOCALE_STRINGS: Record<SupportedLocale, LocaleStrings> = {
     mergedHeading: "একত্র রিপোর্ট",
     emptyQueue: "এখনও কিছু নেই। উপরে বার্তা দিন বা সিমুলেশন চালান।",
     settingsLabel: "সেটিংস",
-    signOutLabel: "লক",
+    consoleTab: "ট্রায়াজ কনসোল",
     alertCoordinatorLabel: "সমন্বয়ককে সতর্কতা",
   },
 };

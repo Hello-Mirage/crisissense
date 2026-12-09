@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { AdminLoginGate } from "@/components/AdminLoginGate";
 import { CommandHeader } from "@/components/CommandHeader";
 import { IncidentDetailSheet } from "@/components/IncidentDetailSheet";
 import { IncidentQueueList } from "@/components/IncidentQueueList";
@@ -16,7 +15,7 @@ const VerifiedMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-60 items-center justify-center border border-[var(--line)] text-sm text-[var(--mut)]">
+      <div className="flex h-[460px] items-center justify-center border border-[var(--line)] bg-[var(--sheet)] text-sm text-[var(--mut)]">
         Loading verified map...
       </div>
     ),
@@ -25,15 +24,13 @@ const VerifiedMap = dynamic(
 
 export default function HomePage() {
   const {
-    operatorName,
-    authError,
-    isAuthenticating,
-    loginOperator,
-    logoutOperator,
     locale,
     setLocale,
     darkMode,
     setDarkMode,
+    workspaceView,
+    setWorkspaceView,
+    verifiedMapCount,
     queue,
     activeTab,
     setActiveTab,
@@ -72,15 +69,7 @@ export default function HomePage() {
     rejectIncident,
   } = useTriageDashboard();
 
-  if (!operatorName) {
-    return (
-      <AdminLoginGate
-        onLogin={loginOperator}
-        isAuthenticating={isAuthenticating}
-        authError={authError}
-      />
-    );
-  }
+  const strings = LOCALE_STRINGS[locale];
 
   return (
     <div className="krisis-shell">
@@ -98,10 +87,8 @@ export default function HomePage() {
         fallbackNotice={fallbackNotice}
         inputText={intakeText}
         onInputTextChange={setIntakeText}
-        operatorName={operatorName}
         onOpenSettings={toggleSettings}
         showSettings={showSettings}
-        onLogout={logoutOperator}
       />
 
       {simulationReport && (
@@ -117,43 +104,72 @@ export default function HomePage() {
         </div>
       )}
 
-      <main className="krisis-app">
-        <IncidentQueueList
-          locale={locale}
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          rankedCards={rankedCards}
-          verifyCards={verifyCards}
-          selectedId={selectedCard?.id ?? null}
-          onSelectCard={setSelectedId}
-        />
+      <div className="border-b border-[var(--line)] px-4 sm:px-7">
+        <div className="krisis-tabs !mb-0 !border-b-0" role="tablist" aria-label="Workspace view">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={workspaceView === "console"}
+            onClick={() => setWorkspaceView("console")}
+          >
+            {strings.consoleTab}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={workspaceView === "map"}
+            onClick={() => setWorkspaceView("map")}
+          >
+            <span>{strings.mapHeading}</span>
+            <span className="krisis-cnt">{verifiedMapCount}</span>
+          </button>
+        </div>
+      </div>
 
-        <IncidentDetailSheet
-          card={selectedCard}
-          locale={locale}
-          onConfirm={confirmIncident}
-          onEdit={editIncident}
-          onReject={rejectIncident}
-          onSendAlert={(card, channel) =>
-            void sendCoordinatorAlert(card, channel)
-          }
-          alertResults={
-            selectedCard ? alertResultsByIncident[selectedCard.id] ?? [] : []
-          }
-          isAlerting={selectedCard ? isAlertingId === selectedCard.id : false}
-        />
-
-        <aside className="krisis-side">
-          <VerifiedMap locale={locale} incidents={queue} />
-          {showTrustPanel && (
+      {showTrustPanel && (
+        <div className="border-b border-[var(--line)] bg-[var(--sheet)] px-4 pb-5 sm:px-7">
+          <div className="mx-auto max-w-3xl">
             <TrustPanel
               metrics={evalMetrics}
               isEvaluating={isEvaluating}
               onReRunEval={() => void runTrustEval()}
             />
-          )}
-        </aside>
-      </main>
+          </div>
+        </div>
+      )}
+
+      {workspaceView === "console" ? (
+        <main className="krisis-app">
+          <IncidentQueueList
+            locale={locale}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            rankedCards={rankedCards}
+            verifyCards={verifyCards}
+            selectedId={selectedCard?.id ?? null}
+            onSelectCard={setSelectedId}
+          />
+
+          <IncidentDetailSheet
+            card={selectedCard}
+            locale={locale}
+            onConfirm={confirmIncident}
+            onEdit={editIncident}
+            onReject={rejectIncident}
+            onSendAlert={(card, channel) =>
+              void sendCoordinatorAlert(card, channel)
+            }
+            alertResults={
+              selectedCard ? alertResultsByIncident[selectedCard.id] ?? [] : []
+            }
+            isAlerting={selectedCard ? isAlertingId === selectedCard.id : false}
+          />
+        </main>
+      ) : (
+        <main className="flex-1 px-4 py-5 sm:px-7">
+          <VerifiedMap locale={locale} incidents={queue} />
+        </main>
+      )}
 
       {showSettings && (
         <SettingsModal
@@ -168,7 +184,7 @@ export default function HomePage() {
       )}
 
       <footer className="krisis-note mt-auto" role="note">
-        {LOCALE_STRINGS[locale].disclaimer}
+        {strings.disclaimer}
       </footer>
     </div>
   );

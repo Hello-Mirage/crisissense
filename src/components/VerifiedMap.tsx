@@ -71,16 +71,22 @@ export function VerifiedMap({ locale, incidents }: VerifiedMapProps) {
   }, [incidents]);
 
   return (
-    <section role="region" aria-label={strings.mapHeading}>
-      <h2 className="mb-2 text-[26px] font-semibold">{strings.mapHeading}</h2>
+    <section
+      role="region"
+      aria-label={strings.mapHeading}
+      className="border border-[var(--line)] bg-[var(--sheet)] p-4"
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="m-0 text-[26px] font-semibold">{strings.mapHeading}</h2>
+        <p className="m-0 text-sm text-[var(--mut)]">
+          {plottedCount} of {activeCount} reports are verified and plotted. The
+          rest stay off the map.
+        </p>
+      </div>
       <div
         ref={containerRef}
-        className="h-60 w-full border border-[var(--line)]"
+        className="h-[460px] w-full border border-[var(--line)]"
       />
-      <p className="mt-2 text-sm text-[var(--mut)]">
-        {plottedCount} of {activeCount} reports are verified and plotted. The
-        rest stay off the map.
-      </p>
     </section>
   );
 }

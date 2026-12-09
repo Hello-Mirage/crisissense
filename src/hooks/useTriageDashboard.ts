@@ -21,16 +21,12 @@ import {
 } from "@/lib/simulateNight";
 import type { IncidentCard, SupportedLocale, UrgencyLevel } from "@/lib/types";
 
+export type WorkspaceView = "console" | "map";
+
 interface TriageApiResponse {
   queue: IncidentCard[];
   processedCount: number;
   mergedCount: number;
-}
-
-interface AuthApiResponse {
-  authenticated: boolean;
-  operatorName: string;
-  role: string;
 }
 
 interface ServerIntegrationStatus {
@@ -42,15 +38,10 @@ interface IntegrationTestApiResponse {
   results: ChannelDispatchResult[];
 }
 
-const SESSION_OPERATOR_KEY = "krisis_operator_name";
-
 export function useTriageDashboard() {
-  const [operatorName, setOperatorName] = useState<string | null>(null);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [isAuthenticating, setIsAuthenticating] = useState(false);
-
   const [locale, setLocale] = useState<SupportedLocale>("en");
   const [darkMode, setDarkMode] = useState(false);
+  const [workspaceView, setWorkspaceView] = useState<WorkspaceView>("console");
   const [queue, setQueue] = useState<IncidentCard[]>([]);
   const [activeTab, setActiveTab] = useState<QueueTab>("ranked");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -81,65 +72,11 @@ export function useTriageDashboard() {
   const [isAlertingId, setIsAlertingId] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = window.sessionStorage.getItem(SESSION_OPERATOR_KEY);
-      if (saved) {
-        setOperatorName(saved);
-      }
-    } catch {
-      // sessionStorage unavailable
-    }
-  }, []);
-
-  useEffect(() => {
     document.documentElement.setAttribute(
       "data-theme",
       darkMode ? "dark" : "light"
     );
   }, [darkMode]);
-
-  const loginOperator = useCallback(
-    async (name: string, passcode: string) => {
-      setIsAuthenticating(true);
-      setAuthError(null);
-      try {
-        const res = await fetchJsonWithTimeout<AuthApiResponse>(
-          "/api/auth",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ operatorName: name, passcode }),
-          },
-          10_000
-        );
-        if (res.authenticated) {
-          setOperatorName(res.operatorName);
-          try {
-            window.sessionStorage.setItem(SESSION_OPERATOR_KEY, res.operatorName);
-          } catch {
-            // ignore
-          }
-        }
-      } catch (err: unknown) {
-        setAuthError(getErrorMessage(err));
-      } finally {
-        setIsAuthenticating(false);
-      }
-    },
-    []
-  );
-
-  const logoutOperator = useCallback(() => {
-    setOperatorName(null);
-    setShowSettings(false);
-    setIntegrationConfig({});
-    setIntegrationTestResults([]);
-    try {
-      window.sessionStorage.removeItem(SESSION_OPERATOR_KEY);
-    } catch {
-      // ignore
-    }
-  }, []);
 
   const liveCards = useMemo(
     () => queue.filter((c) => c.verificationStatus !== "rejected"),
@@ -159,6 +96,18 @@ export function useTriageDashboard() {
       [...liveCards]
         .filter((c) => c.verificationStatus === "needs_verification")
         .sort((a, b) => b.confidence - a.confidence),
+    [liveCards]
+  );
+
+  const verifiedMapCount = useMemo(
+    () =>
+      liveCards.filter(
+        (c) =>
+          c.coordinates !== null &&
+          (c.verificationStatus === "auto_verified" ||
+            c.verificationStatus === "confirmed" ||
+            c.verificationStatus === "edited")
+      ).length,
     [liveCards]
   );
 
@@ -220,7 +169,6 @@ export function useTriageDashboard() {
         applyTriageResult(result);
         setIntakeText("");
       } catch (err: unknown) {
-        // Offline / API failure fallback: run deterministic triage locally so Simulate Night & intake never fail
         const offlineBatch = await runTriageBatch(cleaned);
         applyTriageResult(offlineBatch);
         setFallbackNotice(true);
@@ -281,7 +229,7 @@ export function useTriageDashboard() {
         )
           .then(setServerIntegrationStatus)
           .catch(() => {
-            // keep null status on offline error
+            // ignore offline error
           });
       }
       return next;
@@ -408,7 +356,7 @@ export function useTriageDashboard() {
   }, []);
 
   useEffect(() => {
-    if (!operatorName || showSettings) return;
+    if (showSettings || workspaceView !== "console") return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -436,8 +384,8 @@ export function useTriageDashboard() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
-    operatorName,
     showSettings,
+    workspaceView,
     currentList,
     selectedCard,
     confirmIncident,
@@ -445,15 +393,13 @@ export function useTriageDashboard() {
   ]);
 
   return {
-    operatorName,
-    authError,
-    isAuthenticating,
-    loginOperator,
-    logoutOperator,
     locale,
     setLocale,
     darkMode,
     setDarkMode,
+    workspaceView,
+    setWorkspaceView,
+    verifiedMapCount,
     queue,
     activeTab,
     setActiveTab,
