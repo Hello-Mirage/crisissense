@@ -18,6 +18,10 @@ interface CommandHeaderProps {
   fallbackNotice: boolean;
   inputText?: string;
   onInputTextChange?: (value: string) => void;
+  operatorName?: string | null;
+  onOpenSettings?: () => void;
+  showSettings?: boolean;
+  onLogout?: () => void;
 }
 
 interface SpeechRecognitionInstance {
@@ -50,6 +54,10 @@ export function CommandHeader({
   fallbackNotice,
   inputText,
   onInputTextChange,
+  operatorName,
+  onOpenSettings,
+  showSettings = false,
+  onLogout,
 }: CommandHeaderProps) {
   const strings = LOCALE_STRINGS[locale];
   const [localText, setLocalText] = useState("");
@@ -119,10 +127,6 @@ export function CommandHeader({
 
   return (
     <>
-      <div className="krisis-note" role="note">
-        {strings.disclaimer}
-      </div>
-
       <header className="krisis-top">
         <h1 className="krisis-brand">{strings.appTitle}</h1>
 
@@ -168,6 +172,28 @@ export function CommandHeader({
           >
             ◐
           </button>
+
+          {onOpenSettings && (
+            <button
+              type="button"
+              aria-expanded={showSettings}
+              onClick={onOpenSettings}
+              className="krisis-btn"
+            >
+              {strings.settingsLabel}
+            </button>
+          )}
+
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              title={operatorName ? `Signed in as ${operatorName}` : "Lock console"}
+              className="krisis-btn krisis-btn-bad"
+            >
+              {strings.signOutLabel}
+            </button>
+          )}
         </div>
       </header>
 

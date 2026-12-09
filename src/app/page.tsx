@@ -1,12 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { AdminLoginGate } from "@/components/AdminLoginGate";
 import { CommandHeader } from "@/components/CommandHeader";
 import { IncidentDetailSheet } from "@/components/IncidentDetailSheet";
 import { IncidentQueueList } from "@/components/IncidentQueueList";
+import { SettingsModal } from "@/components/SettingsModal";
 import { SimulationReportBar } from "@/components/SimulationReportBar";
 import { TrustPanel } from "@/components/TrustPanel";
 import { useTriageDashboard } from "@/hooks/useTriageDashboard";
+import { LOCALE_STRINGS } from "@/lib/constants";
 
 const VerifiedMap = dynamic(
   () => import("@/components/VerifiedMap").then((mod) => mod.VerifiedMap),
@@ -22,6 +25,11 @@ const VerifiedMap = dynamic(
 
 export default function HomePage() {
   const {
+    operatorName,
+    authError,
+    isAuthenticating,
+    loginOperator,
+    logoutOperator,
     locale,
     setLocale,
     darkMode,
@@ -46,12 +54,33 @@ export default function HomePage() {
     evalMetrics,
     isEvaluating,
     runTrustEval,
+    showSettings,
+    toggleSettings,
+    integrationConfig,
+    setIntegrationConfig,
+    serverIntegrationStatus,
+    integrationTestResults,
+    isTestingIntegration,
+    testIntegrations,
+    alertResultsByIncident,
+    isAlertingId,
+    sendCoordinatorAlert,
     submitMessages,
     runSimulateNight,
     confirmIncident,
     editIncident,
     rejectIncident,
   } = useTriageDashboard();
+
+  if (!operatorName) {
+    return (
+      <AdminLoginGate
+        onLogin={loginOperator}
+        isAuthenticating={isAuthenticating}
+        authError={authError}
+      />
+    );
+  }
 
   return (
     <div className="krisis-shell">
@@ -60,7 +89,7 @@ export default function HomePage() {
         onLocaleChange={setLocale}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((prev) => !prev)}
-        onSimulateNight={() => void runSimulateNight()}
+        onSimulateNight={runSimulateNight}
         isSimulating={isSimulating}
         isSubmitting={isSubmitting}
         onSubmitMessages={submitMessages}
@@ -69,6 +98,10 @@ export default function HomePage() {
         fallbackNotice={fallbackNotice}
         inputText={intakeText}
         onInputTextChange={setIntakeText}
+        operatorName={operatorName}
+        onOpenSettings={toggleSettings}
+        showSettings={showSettings}
+        onLogout={logoutOperator}
       />
 
       {simulationReport && (
@@ -101,6 +134,13 @@ export default function HomePage() {
           onConfirm={confirmIncident}
           onEdit={editIncident}
           onReject={rejectIncident}
+          onSendAlert={(card, channel) =>
+            void sendCoordinatorAlert(card, channel)
+          }
+          alertResults={
+            selectedCard ? alertResultsByIncident[selectedCard.id] ?? [] : []
+          }
+          isAlerting={selectedCard ? isAlertingId === selectedCard.id : false}
         />
 
         <aside className="krisis-side">
@@ -115,8 +155,20 @@ export default function HomePage() {
         </aside>
       </main>
 
-      <footer className="border-t border-[var(--line)] px-6 py-4 text-center text-xs text-[var(--mut)]">
-        Krisis — Decision-support prototype. AI suggestions only; never auto-dispatches.
+      {showSettings && (
+        <SettingsModal
+          config={integrationConfig}
+          onChangeConfig={setIntegrationConfig}
+          serverStatus={serverIntegrationStatus}
+          testResults={integrationTestResults}
+          isTesting={isTestingIntegration}
+          onTestChannel={(channel) => void testIntegrations(channel)}
+          onClose={toggleSettings}
+        />
+      )}
+
+      <footer className="krisis-note mt-auto" role="note">
+        {LOCALE_STRINGS[locale].disclaimer}
       </footer>
     </div>
   );

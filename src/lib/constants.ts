@@ -75,6 +75,9 @@ export interface LocaleStrings {
   fromLabel: string;
   mergedHeading: string;
   emptyQueue: string;
+  settingsLabel: string;
+  signOutLabel: string;
+  alertCoordinatorLabel: string;
 }
 
 export const LOCALE_STRINGS: Record<SupportedLocale, LocaleStrings> = {
@@ -109,6 +112,9 @@ export const LOCALE_STRINGS: Record<SupportedLocale, LocaleStrings> = {
     fromLabel: "from",
     mergedHeading: "Merged reports",
     emptyQueue: "Nothing here yet. Paste a message above, or run Simulate night.",
+    settingsLabel: "Settings",
+    signOutLabel: "Lock",
+    alertCoordinatorLabel: "Alert coordinator",
   },
   hi: {
     appTitle: "Krisis",
@@ -140,6 +146,9 @@ export const LOCALE_STRINGS: Record<SupportedLocale, LocaleStrings> = {
     fromLabel: "स्रोत",
     mergedHeading: "मिलाई गई रिपोर्ट",
     emptyQueue: "अभी कोई रिपोर्ट नहीं है। ऊपर संदेश लिखें या सिमुलेशन चलाएं।",
+    settingsLabel: "सेटिंग्स",
+    signOutLabel: "लॉक",
+    alertCoordinatorLabel: "समन्वयक को अलर्ट",
   },
   bn: {
     appTitle: "Krisis",
@@ -171,5 +180,8 @@ export const LOCALE_STRINGS: Record<SupportedLocale, LocaleStrings> = {
     fromLabel: "উৎস",
     mergedHeading: "একত্র রিপোর্ট",
     emptyQueue: "এখনও কিছু নেই। উপরে বার্তা দিন বা সিমুলেশন চালান।",
+    settingsLabel: "সেটিংস",
+    signOutLabel: "লক",
+    alertCoordinatorLabel: "সমন্বয়ককে সতর্কতা",
   },
 };

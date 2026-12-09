@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { LOCALE_STRINGS } from "@/lib/constants";
 import { formatUtcTime } from "@/lib/format";
 import { splitEvidenceHighlights } from "@/lib/highlight";
+import type { ChannelDispatchResult } from "@/lib/integrations";
 import type { IncidentCard, SupportedLocale, UrgencyLevel } from "@/lib/types";
 
 interface IncidentDetailSheetProps {
@@ -15,6 +16,12 @@ interface IncidentDetailSheetProps {
     updates: { location: string | null; urgency: UrgencyLevel }
   ) => void;
   onReject: (id: string) => void;
+  onSendAlert?: (
+    card: IncidentCard,
+    channel: "telegram" | "whatsapp"
+  ) => void;
+  alertResults?: ChannelDispatchResult[];
+  isAlerting?: boolean;
 }
 
 export function IncidentDetailSheet({
@@ -23,6 +30,9 @@ export function IncidentDetailSheet({
   onConfirm,
   onEdit,
   onReject,
+  onSendAlert,
+  alertResults = [],
+  isAlerting = false,
 }: IncidentDetailSheetProps) {
   const strings = LOCALE_STRINGS[locale];
   const [isEditing, setIsEditing] = useState(false);
@@ -100,44 +110,44 @@ export function IncidentDetailSheet({
     stateLabel: string;
     detail: string;
   }> = [
-    {
-      agent: "Extractor",
-      state: "ok",
-      stateLabel: `Passed (${card.source === "gemini" ? card.modelUsed ?? "Gemini" : "Fallback"})`,
-      detail: `${unknownFieldCount} of 3 key fields left unknown`,
-    },
-    {
-      agent: "Prioritizer",
-      state: "ok",
-      stateLabel: "Passed",
-      detail: `${card.urgency} at ${Math.round(card.confidence * 100)}% confidence`,
-    },
-    {
-      agent: "Deduper",
-      state: card.location ? "ok" : "skip",
-      stateLabel: card.location ? "Passed" : "Skipped",
-      detail:
-        card.duplicateCount > 1
-          ? `Merged ${card.duplicateCount} reports on matching location`
-          : card.location
-          ? "No matching active report"
-          : "Skipped: no location evidence",
-    },
-    {
-      agent: "Planner",
-      state: "ok",
-      stateLabel: "Passed",
-      detail: "Suggestion only — never auto-dispatches",
-    },
-    {
-      agent: "Auditor",
-      state: isVerify ? "hold" : "ok",
-      stateLabel: isVerify ? "Held for a person" : "Passed",
-      detail: isVerify
-        ? card.verificationReasons.join(" • ")
-        : "Every extracted value grounded in message",
-    },
-  ];
+      {
+        agent: "Extractor",
+        state: "ok",
+        stateLabel: `Passed (${card.source === "gemini" ? card.modelUsed ?? "Gemini" : "Fallback"})`,
+        detail: `${unknownFieldCount} of 3 key fields left unknown`,
+      },
+      {
+        agent: "Prioritizer",
+        state: "ok",
+        stateLabel: "Passed",
+        detail: `${card.urgency} at ${Math.round(card.confidence * 100)}% confidence`,
+      },
+      {
+        agent: "Deduper",
+        state: card.location ? "ok" : "skip",
+        stateLabel: card.location ? "Passed" : "Skipped",
+        detail:
+          card.duplicateCount > 1
+            ? `Merged ${card.duplicateCount} reports on matching location`
+            : card.location
+              ? "No matching active report"
+              : "Skipped: no location evidence",
+      },
+      {
+        agent: "Planner",
+        state: "ok",
+        stateLabel: "Passed",
+        detail: "Suggestion only — never auto-dispatches",
+      },
+      {
+        agent: "Auditor",
+        state: isVerify ? "hold" : "ok",
+        stateLabel: isVerify ? "Held for a person" : "Passed",
+        detail: isVerify
+          ? card.verificationReasons.join(" • ")
+          : "Every extracted value grounded in message",
+      },
+    ];
 
   const handleSave = () => {
     const trimmed = editLocation.trim();
@@ -245,11 +255,10 @@ export function IncidentDetailSheet({
           >
             <b className="mr-2">{step.agent}</b>
             <span
-              className={`text-sm ${
-                step.state === "hold"
-                  ? "font-bold text-[var(--vio)]"
-                  : "text-[var(--mut)]"
-              }`}
+              className={`text-sm ${step.state === "hold"
+                ? "font-bold text-[var(--vio)]"
+                : "text-[var(--mut)]"
+                }`}
             >
               {step.stateLabel}
             </span>
@@ -290,6 +299,27 @@ export function IncidentDetailSheet({
           <kbd className="krisis-kbd">r</kbd>
         </button>
 
+        {onSendAlert && (
+          <>
+            <button
+              type="button"
+              disabled={isAlerting || isVerify || !card.location}
+              onClick={() => onSendAlert(card, "telegram")}
+              className="krisis-btn"
+            >
+              {isAlerting ? "Sending..." : "Telegram Alert"}
+            </button>
+            <button
+              type="button"
+              disabled={isAlerting || isVerify || !card.location}
+              onClick={() => onSendAlert(card, "whatsapp")}
+              className="krisis-btn"
+            >
+              {isAlerting ? "Sending..." : "WhatsApp Alert"}
+            </button>
+          </>
+        )}
+
         {isEditing && (
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -326,6 +356,20 @@ export function IncidentDetailSheet({
           </div>
         )}
       </div>
+
+      {alertResults.length > 0 && (
+        <div
+          role="status"
+          className="mt-3 space-y-2 rounded border border-[var(--ml)] bg-[var(--mark)] p-3 text-xs"
+        >
+          {alertResults.map((res) => (
+            <div key={res.channel}>
+              <strong className="uppercase">{res.channel}:</strong> {res.detail}
+              <pre className="mt-1 whitespace-pre-wrap">{res.previewText}</pre>
+            </div>
+          ))}
+        </div>
+      )}
     </article>
   );
 }

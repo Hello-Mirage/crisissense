@@ -33,18 +33,29 @@ const sampleCard: IncidentCard = {
 };
 
 describe("IncidentDetailSheet", () => {
-  it("renders evidence highlights, 5-step pipeline, merged reports, and Confirm/Edit/Reject", () => {
+  it("renders evidence highlights, 5-step pipeline, merged reports, and Confirm/Edit/Reject/Alerts", () => {
     const onConfirm = vi.fn();
     const onEdit = vi.fn();
     const onReject = vi.fn();
+    const onSendAlert = vi.fn();
 
     render(
       <IncidentDetailSheet
-        card={sampleCard}
+        card={{ ...sampleCard, verificationStatus: "confirmed" }}
         locale="en"
         onConfirm={onConfirm}
         onEdit={onEdit}
         onReject={onReject}
+        onSendAlert={onSendAlert}
+        alertResults={[
+          {
+            channel: "telegram",
+            sent: false,
+            simulated: true,
+            detail: "Alert preview",
+            previewText: "CRITICAL",
+          },
+        ]}
       />
     );
 
@@ -52,6 +63,13 @@ describe("IncidentDetailSheet", () => {
     expect(screen.getByText("4 log", { selector: "mark" })).toBeInTheDocument();
     expect(screen.getByText(/Merged reports \(2\)/i)).toBeInTheDocument();
     expect(screen.getByText("Auditor")).toBeInTheDocument();
+    expect(screen.getByText("Alert preview")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Telegram Alert" }));
+    expect(onSendAlert).toHaveBeenCalledWith(expect.any(Object), "telegram");
+
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp Alert" }));
+    expect(onSendAlert).toHaveBeenCalledWith(expect.any(Object), "whatsapp");
 
     fireEvent.click(screen.getByRole("button", { name: /Confirm/i }));
     expect(onConfirm).toHaveBeenCalledWith("inc-1");

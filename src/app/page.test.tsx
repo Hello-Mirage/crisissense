@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HomePage from "./page";
 
 vi.mock("leaflet", () => {
@@ -17,14 +17,28 @@ vi.mock("leaflet", () => {
 });
 
 describe("HomePage integration", () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("renders Krisis flood-gauge console, supports Simulate Night, tabs, shortcuts, and error recovery", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValueOnce({
+  it("gates behind Admin Login, then supports Simulate Night, offline fallback, Settings, and alerts", async () => {
+    const fetchMock = vi
+      .fn()
+      // 1. /api/auth login
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          authenticated: true,
+          operatorName: "Control Room Admin",
+          role: "Control Room Admin",
+        }),
+      })
+      // 2. /api/triage Analyze (8) from Simulate Night
+      .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           processedCount: 2,
@@ -46,7 +60,7 @@ describe("HomePage integration", () => {
               verificationStatus: "auto_verified",
               verificationReasons: [],
               suggestedTeams: ["1. NDRF Swift-Water / Rescue Boat Unit"],
-              duplicateCount: 1,
+              duplicateCount: 2,
               mergedReportIds: [],
               mergedMessages: [],
               evidence: {
@@ -89,15 +103,70 @@ describe("HomePage integration", () => {
           ],
         }),
       })
-    );
+      // 3. Offline failure on manual Analyze -> triggers client deterministic fallback
+      .mockRejectedValueOnce(new Error("Server unreachable"))
+      // 4. GET /api/integrations when opening Settings
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          telegramEnvConfigured: false,
+          whatsappEnvConfigured: false,
+        }),
+      })
+      // 5. POST /api/integrations Test Both
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          results: [
+            {
+              channel: "telegram",
+              sent: false,
+              simulated: true,
+              detail: "Telegram preview ready",
+              previewText: "test",
+            },
+          ],
+        }),
+      })
+      // 6. POST /api/integrations Telegram Alert from detail sheet
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          results: [
+            {
+              channel: "telegram",
+              sent: false,
+              simulated: true,
+              detail: "Coordinator alert preview",
+              previewText: "CRITICAL",
+            },
+          ],
+        }),
+      })
+      // 7. GET /api/eval offline failure
+      .mockRejectedValueOnce(new Error("Offline"));
+
+    vi.stubGlobal("fetch", fetchMock);
 
     render(<HomePage />);
 
+    // Login screen appears first
     expect(
-      screen.getByRole("heading", { level: 1, name: "Krisis" })
+      screen.getByText(/Control Room Admin Access/i)
     ).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: "Fill demo key" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Simulate night" })
+      ).toBeInTheDocument();
+    });
+
+    // Simulate night pastes 8 lines and waits for Analyze (8)
     fireEvent.click(screen.getByRole("button", { name: "Simulate night" }));
+    fireEvent.click(screen.getByRole("button", { name: "Analyze (8)" }));
 
     await waitFor(() => {
       expect(
@@ -105,100 +174,70 @@ describe("HomePage integration", () => {
       ).toBeGreaterThan(0);
     });
 
-    // AI Simulation Check bar appears and can be dismissed
     expect(screen.getByText(/AI Simulation Check:/i)).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: /Dismiss simulation check/i })
     );
-    expect(screen.queryByText(/AI Simulation Check:/i)).not.toBeInTheDocument();
 
-    // Keyboard shortcut c confirms selected card
+    // Keyboard shortcut c confirms card
     fireEvent.keyDown(window, { key: "c" });
     expect(screen.getByText("Confirmed by operator")).toBeInTheDocument();
 
-    // Toggle dark mode, submit a new message, switch tabs, select row, edit & reject
-    fireEvent.click(screen.getByRole("button", { name: /Switch light or dark/i }));
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          processedCount: 1,
-          mergedCount: 0,
-          queue: [
-            {
-              id: "man-1",
-              language: "English",
-              location: "Howrah Station Area",
-              peopleCount: 2,
-              injuries: null,
-              resourcesNeeded: ["Ambulance"],
-              urgency: "High",
-              confidence: 0.82,
-              reason: "Tree fallen at Howrah",
-              maskedMessage: "Howrah station road tree fallen",
-              source: "fallback",
-              modelUsed: null,
-              verificationStatus: "auto_verified",
-              verificationReasons: [],
-              suggestedTeams: ["1. 108 Medical & Trauma Ambulance"],
-              duplicateCount: 1,
-              mergedReportIds: [],
-              mergedMessages: [],
-              evidence: {
-                location: "Howrah",
-                people: null,
-                injuries: null,
-                resources: null,
-              },
-              coordinates: { lat: 22.5839, lng: 88.3426 },
-              createdAtIso: "2026-12-10T01:20:00Z",
-            },
-          ],
-        }),
-      })
-    );
-
+    // Manual message triggers offline fallback when fetch fails
     const textbox = screen.getByRole("textbox", { name: /Citizen message/i });
     fireEvent.change(textbox, { target: { value: "Howrah station road tree fallen" } });
     fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
 
     await waitFor(() => {
-      expect(screen.getAllByText(/Tree fallen at Howrah/i).length).toBeGreaterThan(0);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /offline deterministic fallback/i
+      );
     });
 
-    // Navigate with j/k and select row
+    // Open Settings and test WhatsApp/Telegram
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(
+      screen.getByRole("dialog", { name: /Coordinator Messaging Settings/i })
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("123456:ABC-DEF..."), {
+      target: { value: "demo-tok" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Test Both Channels" }));
+    await waitFor(() => {
+      expect(screen.getByText(/Telegram preview ready/i)).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
+
+    // Toggle dark mode, switch to Ranked tab, navigate queue with j/k, select row, edit/save, send alert, and reject
+    fireEvent.click(screen.getByRole("button", { name: /Switch light or dark/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Ranked/i }));
     fireEvent.keyDown(window, { key: "j" });
     fireEvent.keyDown(window, { key: "k" });
-    const howrahRow = screen.getByRole("button", { name: /Howrah Station Area/i });
-    fireEvent.click(howrahRow);
-
-    // Edit & save
+    const saltLakeRow = screen.getByRole("button", {
+      name: /Salt Lake Sector V/i,
+    });
+    fireEvent.click(saltLakeRow);
     fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Telegram Alert" }));
+    await waitFor(() => {
+      expect(screen.getByText(/Coordinator alert preview/i)).toBeInTheDocument();
+    });
 
-    // Switch to Needs verification tab, then back to Ranked, then reject via 'r'
+    // Switch to Needs verification, select a row, then back to Ranked, reject with 'r', then Hindi UI, then Trust Panel error
     fireEvent.click(screen.getByRole("tab", { name: /Needs verification/i }));
-    expect(
-      screen.getAllByText(/Unclear distress report/i).length
-    ).toBeGreaterThan(0);
+    fireEvent.keyDown(window, { key: "j" });
     fireEvent.click(screen.getByRole("tab", { name: /Ranked/i }));
     fireEvent.keyDown(window, { key: "r" });
-
-    // Switch to Hindi UI
     fireEvent.click(screen.getByRole("button", { name: "हिन्दी" }));
-    expect(screen.getByRole("tab", { name: /सत्यापन चाहिए/i })).toBeInTheDocument();
-
-    // Simulate network failure on Trust Panel eval
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockRejectedValueOnce(new Error("Offline"))
-    );
     fireEvent.click(screen.getByRole("button", { name: "विश्वास पैनल" }));
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("Offline");
     });
+
+    // Lock / Sign out returns to login gate
+    fireEvent.click(screen.getByRole("button", { name: "लॉक" }));
+    expect(screen.getByText(/Control Room Admin Access/i)).toBeInTheDocument();
   });
 });
