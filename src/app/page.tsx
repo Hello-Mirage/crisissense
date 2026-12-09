@@ -7,6 +7,7 @@ import { IncidentDetailSheet } from "@/components/IncidentDetailSheet";
 import { IncidentQueueList } from "@/components/IncidentQueueList";
 import { IntakeTab } from "@/components/IntakeTab";
 import { SettingsModal } from "@/components/SettingsModal";
+import { SimulationReportBar } from "@/components/SimulationReportBar";
 import { TrustPanel } from "@/components/TrustPanel";
 import {
   useTriageDashboard,
@@ -185,6 +186,13 @@ export default function HomePage() {
       )}
 
       <main id="main-content" className="flex flex-1 flex-col">
+        {simulationReport && (
+          <SimulationReportBar
+            report={simulationReport}
+            onDismiss={() => setSimulationReport(null)}
+          />
+        )}
+
         {workspaceTab === "intake" && (
           <div
             id="panel-intake"
@@ -198,9 +206,7 @@ export default function HomePage() {
               onInputTextChange={setIntakeText}
               isSubmitting={isSubmitting}
               onSubmitMessages={submitMessages}
-              onSimulateNight={runSimulateNight}
-              simulationReport={simulationReport}
-              onDismissSimulationReport={() => setSimulationReport(null)}
+              onSimulateNight={() => void runSimulateNight()}
               rankedCount={rankedCards.length}
               verifyCount={verifyCards.length}
               onNavigateTab={setWorkspaceTab}

@@ -3,9 +3,7 @@
 import { useState, type FormEvent } from "react";
 import type { WorkspaceTab } from "@/hooks/useTriageDashboard";
 import { LOCALE_STRINGS } from "@/lib/constants";
-import type { SimulationReport } from "@/lib/simulateNight";
 import type { SupportedLocale } from "@/lib/types";
-import { SimulationReportBar } from "./SimulationReportBar";
 
 interface IntakeTabProps {
   locale: SupportedLocale;
@@ -14,8 +12,6 @@ interface IntakeTabProps {
   isSubmitting: boolean;
   onSubmitMessages: (messages: string[]) => Promise<void>;
   onSimulateNight: () => void;
-  simulationReport: SimulationReport | null;
-  onDismissSimulationReport: () => void;
   rankedCount: number;
   verifyCount: number;
   onNavigateTab: (tab: WorkspaceTab) => void;
@@ -38,8 +34,6 @@ export function IntakeTab({
   isSubmitting,
   onSubmitMessages,
   onSimulateNight,
-  simulationReport,
-  onDismissSimulationReport,
   rankedCount,
   verifyCount,
   onNavigateTab,
@@ -111,10 +105,11 @@ export function IntakeTab({
 
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onSimulateNight}
             className="krisis-btn"
           >
-            {strings.simulateNightLabel}
+            {isSubmitting ? "Simulating..." : strings.simulateNightLabel}
           </button>
         </div>
 
@@ -169,13 +164,6 @@ export function IntakeTab({
           </p>
         )}
       </section>
-
-      {simulationReport && (
-        <SimulationReportBar
-          report={simulationReport}
-          onDismiss={onDismissSimulationReport}
-        />
-      )}
 
       {(rankedCount > 0 || verifyCount > 0) && (
         <div

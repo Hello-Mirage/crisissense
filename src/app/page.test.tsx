@@ -145,20 +145,20 @@ describe("HomePage integration", () => {
       screen.getByRole("tab", { name: "Add report" })
     ).toHaveAttribute("aria-selected", "true");
 
-    // Simulate night pastes 8 lines and waits for Analyze (8)
+    // Simulate night automatically pastes, analyzes, displays AI Simulation Check, and shifts to Ranked queue tab
     fireEvent.click(screen.getByRole("button", { name: "Simulate night" }));
-    fireEvent.click(screen.getByRole("button", { name: "Analyze (8)" }));
 
     await waitFor(() => {
       expect(screen.getByText(/AI Simulation Check:/i)).toBeInTheDocument();
+      expect(
+        screen.getByRole("tab", { name: /Ranked queue/i })
+      ).toHaveAttribute("aria-selected", "true");
     });
 
     fireEvent.click(
       screen.getByRole("button", { name: /Dismiss simulation check/i })
     );
 
-    // Jump from Intake summary to Ranked queue tab
-    fireEvent.click(screen.getByRole("tab", { name: /Ranked queue/i }));
     expect(
       screen.getAllByText(/People trapped on 2nd floor/i).length
     ).toBeGreaterThan(0);

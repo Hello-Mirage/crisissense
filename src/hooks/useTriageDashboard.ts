@@ -119,13 +119,12 @@ export function useTriageDashboard() {
   }, [currentList, selectedId]);
 
   const applyTriageResult = useCallback(
-    (result: TriageApiResponse) => {
+    (result: TriageApiResponse, isSimulation: boolean = false) => {
       const usedFallback = result.queue.some((c) => c.source === "fallback");
       setFallbackNotice(usedFallback);
       setFallbackReason(usedFallback ? result.fallbackReason ?? null : null);
 
-      const wasSimCheck = pendingSimulationCheck;
-      if (wasSimCheck) {
+      if (isSimulation || pendingSimulationCheck) {
         setSimulationReport(evaluateSimulationResult(result.queue));
         setPendingSimulationCheck(false);
       }
@@ -138,23 +137,28 @@ export function useTriageDashboard() {
         return nextQueue;
       });
 
+      const hasRanked = result.queue.some(
+        (c) =>
+          c.verificationStatus !== "needs_verification" &&
+          c.verificationStatus !== "rejected"
+      );
       const first = result.queue[0];
       if (first) {
         setSelectedId(first.id);
-        if (!wasSimCheck) {
-          setWorkspaceTab(
-            first.verificationStatus === "needs_verification"
-              ? "verify"
-              : "ranked"
-          );
-        }
+        setWorkspaceTab(
+          hasRanked
+            ? "ranked"
+            : first.verificationStatus === "needs_verification"
+            ? "verify"
+            : "ranked"
+        );
       }
     },
     [pendingSimulationCheck]
   );
 
   const submitMessages = useCallback(
-    async (messages: string[]) => {
+    async (messages: string[], isSimulation: boolean = false) => {
       const cleaned = messages.map((m) => m.trim()).filter((m) => m.length > 0);
       if (cleaned.length === 0) {
         setErrorMessage("Please enter at least one citizen message.");
@@ -173,11 +177,11 @@ export function useTriageDashboard() {
           },
           35_000
         );
-        applyTriageResult(result);
+        applyTriageResult(result, isSimulation);
         setIntakeText("");
       } catch (err: unknown) {
         const offlineBatch = await runTriageBatch(cleaned);
-        applyTriageResult(offlineBatch);
+        applyTriageResult(offlineBatch, isSimulation);
         setFallbackNotice(true);
         setErrorMessage(
           `Upstream AI request failed (${getErrorMessage(err)}); switched to offline deterministic fallback.`
@@ -190,13 +194,15 @@ export function useTriageDashboard() {
     [applyTriageResult]
   );
 
-  const runSimulateNight = useCallback(() => {
+  const runSimulateNight = useCallback(async () => {
     const replayTexts = SIMULATE_NIGHT_MESSAGES.map((item) => item.text);
+    // Paste into the box, run analysis automatically, and shift to the Ranked queue tab
     setIntakeText(replayTexts.join("\n"));
     setPendingSimulationCheck(true);
     setSimulationReport(null);
     setErrorMessage(null);
-  }, []);
+    await submitMessages(replayTexts, true);
+  }, [submitMessages]);
 
   const runTrustEval = useCallback(async () => {
     setIsEvaluating(true);
