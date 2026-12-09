@@ -1,0 +1,188 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { auditExtractedReport } from "./auditor";
+import { mergeIncidentIntoQueue } from "./deduper";
+import { extractDeterministic, extractWithGeminiCascade } from "./extractor";
+import { runTriageBatch, runTriageForMessage } from "./orchestrator";
+import { planSuggestedTeams } from "./planner";
+import { prioritizeReport } from "./prioritizer";
+
+describe("multi-agent triage pipeline", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("extracts multilingual Hinglish & Bengali messages deterministically on fallback", async () => {
+    const hinglish = await runTriageForMessage(
+      "Bhai Salt Lake Sector V mein paani 2nd floor tak aa gaya, 5 log phase hai! Call +91 9876543210",
+      { nowIso: "2026-12-10T01:00:00Z", idFactory: () => "inc-1" }
+    );
+
+    expect(hinglish.urgency).toBe("Critical");
+    expect(hinglish.location).toBe("Salt Lake Sector V, Kolkata");
+    expect(hinglish.peopleCount).toBe(5);
+    expect(hinglish.source).toBe("fallback");
+    expect(hinglish.maskedMessage).toContain("[PHONE_***10]");
+    expect(hinglish.verificationStatus).toBe("auto_verified");
+    expect(hinglish.coordinates).not.toBeNull();
+  });
+
+  it("uses Gemini model cascade when API key is provided and falls back on failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      language: "Bengali (Romanized)",
+                      location: "Gosaba",
+                      peopleCount: 3,
+                      injuries: null,
+                      resourcesNeeded: ["Rescue Boat"],
+                      urgency: "Critical",
+                      confidence: 0.91,
+                      reason: "3 people trapped by floodwater in Gosaba.",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      })
+    );
+
+    const res = await extractWithGeminiCascade(
+      "Dada Gosaba bari te jol dhuke geche 3 lok trapped",
+      "fake-test-key"
+    );
+    expect(res.source).toBe("gemini");
+    expect(res.modelUsed).toBe("gemini-2.5-flash");
+    expect(res.extracted.location).toBe("Gosaba");
+
+    // Simulate all cascade models failing -> graceful fallback
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new Error("Network timeout"))
+    );
+    const fallbackRes = await extractWithGeminiCascade(
+      "Digha te bijli nei food dorkar",
+      "fake-test-key"
+    );
+    expect(fallbackRes.source).toBe("fallback");
+    expect(fallbackRes.extracted.urgency).toBe("Medium");
+  });
+
+  it("strips hallucinated locations and people counts in Auditor", () => {
+    const audit = auditExtractedReport(
+      {
+        language: "English",
+        location: "Paris, France",
+        peopleCount: 42,
+        injuries: null,
+        resourcesNeeded: [],
+        urgency: "High",
+        confidence: 0.9,
+        reason: "Water rising",
+      },
+      "Help water rising inside my house",
+      false
+    );
+
+    expect(audit.hallucinationStripped).toBe(true);
+    expect(audit.auditedReport.location).toBeNull();
+    expect(audit.auditedReport.peopleCount).toBeNull();
+    expect(audit.verificationStatus).toBe("needs_verification");
+    expect(audit.coordinates).toBeNull();
+  });
+
+  it("merges duplicates ONLY when location evidence is present, never when location is null", async () => {
+    const batch = await runTriageBatch(
+      [
+        "Salt Lake Sector V flood water 2nd floor 4 people trapped",
+        "Water rising fast at Sector V Salt Lake 5 people trapped on roof",
+        "Help please we are trapped in water",
+        "Help please water entering room",
+      ],
+      [],
+      { nowIso: "2026-12-10T01:00:00Z" }
+    );
+
+    const located = batch.queue.filter((c) => c.location !== null);
+    const unlocated = batch.queue.filter((c) => c.location === null);
+
+    expect(located).toHaveLength(1);
+    expect(located[0]?.duplicateCount).toBe(2);
+    expect(unlocated).toHaveLength(2);
+    expect(unlocated.every((c) => c.duplicateCount === 1)).toBe(true);
+  });
+
+  it("handles pranks, prompt injections, and priority upgrades cleanly", () => {
+    const prank = extractDeterministic("alien ufo prank lol");
+    expect(prank.isPrankOrSuspicious).toBe(true);
+    const prankPrioritized = prioritizeReport(prank.extracted, true);
+    expect(prankPrioritized.urgency).toBe("Low");
+    expect(planSuggestedTeams(prank.extracted, "Low", true)[0]).toContain(
+      "Hold Dispatch"
+    );
+
+    const upgraded = prioritizeReport(
+      {
+        language: "English",
+        location: "Howrah",
+        peopleCount: 15,
+        injuries: "severe bleeding",
+        resourcesNeeded: ["Ambulance"],
+        urgency: "Medium",
+        confidence: 0.85,
+        reason: "Reported incident",
+      },
+      false
+    );
+    expect(upgraded.urgency).toBe("Critical");
+
+    const crowdUpgrade = prioritizeReport(
+      {
+        language: "English",
+        location: "Howrah",
+        peopleCount: 12,
+        injuries: null,
+        resourcesNeeded: [],
+        urgency: "Medium",
+        confidence: 0.85,
+        reason: "Large group stranded",
+      },
+      false
+    );
+    expect(crowdUpgrade.urgency).toBe("High");
+
+    const baseCard = {
+      id: "c1",
+      language: "English",
+      location: null,
+      peopleCount: null,
+      injuries: null,
+      resourcesNeeded: [],
+      urgency: "High" as const,
+      confidence: 0.5,
+      reason: "test",
+      maskedMessage: "test",
+      source: "fallback" as const,
+      modelUsed: null,
+      verificationStatus: "needs_verification" as const,
+      verificationReasons: ["Missing explicit location"],
+      suggestedTeams: ["1. Local Control Room Field Scout"],
+      duplicateCount: 1,
+      mergedReportIds: [],
+      coordinates: null,
+      createdAtIso: "2026-12-10T01:00:00Z",
+    };
+    const noMerge = mergeIncidentIntoQueue([baseCard], { ...baseCard, id: "c2" });
+    expect(noMerge.mergedIntoId).toBeNull();
+    expect(noMerge.queue).toHaveLength(2);
+  });
+});
