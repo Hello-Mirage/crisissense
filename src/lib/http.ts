@@ -1,4 +1,4 @@
-export const DEFAULT_TIMEOUT_MS = 10_000;
+export const DEFAULT_TIMEOUT_MS = 25_000;
 
 /**
  * Extracts a safe, human-readable error message from an unknown thrown value.
@@ -23,7 +23,7 @@ export async function fetchJsonWithTimeout<T>(
 ): Promise<T> {
   const controller = new AbortController();
   const timerId = setTimeout(() => {
-    controller.abort();
+    controller.abort(new Error(`Request timed out after ${timeoutMs}ms`));
   }, timeoutMs);
 
   try {
@@ -33,7 +33,8 @@ export async function fetchJsonWithTimeout<T>(
     });
 
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status} from ${url}`);
+      const safeUrl = url.split("?")[0] ?? url;
+      throw new Error(`HTTP ${response.status} from ${safeUrl}`);
     }
 
     return (await response.json()) as T;

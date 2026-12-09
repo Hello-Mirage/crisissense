@@ -99,7 +99,7 @@ function deriveEvidenceSpans(
   };
 }
 
-function finalizeIncidentCard(
+export function finalizeIncidentCard(
   sanitized: string,
   maskedMessage: string,
   extraction: ExtractionResult,

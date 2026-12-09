@@ -215,6 +215,39 @@ export function extractDeterministic(text: string): ExtractionResult {
   };
 }
 
+function buildGeminiRequestBody(
+  model: string,
+  systemText: string,
+  userText: string,
+  responseSchema: unknown
+): string {
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.1,
+    responseMimeType: "application/json",
+    responseSchema,
+  };
+
+  if (model.startsWith("gemini-2.5")) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
+  return JSON.stringify({
+    systemInstruction: {
+      parts: [{ text: systemText }],
+    },
+    contents: [{ role: "user", parts: [{ text: userText }] }],
+    generationConfig,
+  });
+}
+
+function parseGeminiJsonPayload(rawText: string): unknown {
+  const cleaned = rawText
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  return JSON.parse(cleaned);
+}
+
 /**
  * Extracts structured triage data using Gemini model cascade, falling back gracefully on failure.
  */
@@ -225,7 +258,7 @@ export async function extractWithGeminiCascade(
   const isPrank = PRANK_PATTERNS.some((p) => p.test(sanitizedMaskedText));
   const isInjection = detectPromptInjection(sanitizedMaskedText);
 
-  if (!apiKey) {
+  if (!apiKey || apiKey === "your_gemini_api_key_here") {
     return extractDeterministic(sanitizedMaskedText);
   }
 
@@ -242,19 +275,14 @@ export async function extractWithGeminiCascade(
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: EXTRACTOR_SYSTEM_PROMPT }],
-            },
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: "application/json",
-              responseSchema: GEMINI_EXTRACTION_RESPONSE_SCHEMA,
-            },
-          }),
+          body: buildGeminiRequestBody(
+            model,
+            EXTRACTOR_SYSTEM_PROMPT,
+            prompt,
+            GEMINI_EXTRACTION_RESPONSE_SCHEMA
+          ),
         },
-        8_000
+        10_000
       );
 
       const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -262,7 +290,7 @@ export async function extractWithGeminiCascade(
         continue;
       }
 
-      const parsedJson: unknown = JSON.parse(rawText);
+      const parsedJson = parseGeminiJsonPayload(rawText);
       const validated = ExtractedReportSchema.safeParse(parsedJson);
       if (!validated.success) {
         continue;
@@ -276,7 +304,7 @@ export async function extractWithGeminiCascade(
       };
     } catch (err: unknown) {
       // Cascade to next model on timeout, rate-limit, or schema failure
-      void getErrorMessage(err);
+      console.warn(`[Krisis] Gemini model ${model} failed:`, getErrorMessage(err));
     }
   }
 
@@ -303,7 +331,7 @@ export async function extractBatchWithGeminiCascade(
     return [single];
   }
 
-  if (!apiKey) {
+  if (!apiKey || apiKey === "your_gemini_api_key_here") {
     return sanitizedMaskedMessages.map((msg) => extractDeterministic(msg));
   }
 
@@ -320,19 +348,14 @@ export async function extractBatchWithGeminiCascade(
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: BULK_EXTRACTOR_SYSTEM_PROMPT }],
-            },
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: "application/json",
-              responseSchema: GEMINI_BULK_EXTRACTION_RESPONSE_SCHEMA,
-            },
-          }),
+          body: buildGeminiRequestBody(
+            model,
+            BULK_EXTRACTOR_SYSTEM_PROMPT,
+            prompt,
+            GEMINI_BULK_EXTRACTION_RESPONSE_SCHEMA
+          ),
         },
-        10_000
+        15_000
       );
 
       const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -340,7 +363,7 @@ export async function extractBatchWithGeminiCascade(
         continue;
       }
 
-      const parsedJson: unknown = JSON.parse(rawText);
+      const parsedJson = parseGeminiJsonPayload(rawText);
       const validated = z.array(ExtractedReportSchema).safeParse(parsedJson);
       if (
         !validated.success ||
@@ -361,7 +384,7 @@ export async function extractBatchWithGeminiCascade(
         };
       });
     } catch (err: unknown) {
-      void getErrorMessage(err);
+      console.warn(`[Krisis] Gemini bulk model ${model} failed:`, getErrorMessage(err));
     }
   }
 

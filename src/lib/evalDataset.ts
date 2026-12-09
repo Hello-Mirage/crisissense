@@ -1,4 +1,7 @@
-import { runTriageForMessage } from "./pipeline/orchestrator";
+import { MAX_MESSAGE_LENGTH } from "./constants";
+import { extractBatchWithGeminiCascade } from "./pipeline/extractor";
+import { finalizeIncidentCard } from "./pipeline/orchestrator";
+import { maskPii, sanitizeUntrustedText } from "./security";
 import type { UrgencyLevel } from "./types";
 
 export interface LabelledEvalCase {
@@ -76,11 +79,31 @@ export async function runTrustEvaluation(
   let actualVerifyHits = 0;
   let passedCases = 0;
 
-  for (const testCase of LABELLED_EVAL_DATASET) {
-    const result = await runTriageForMessage(testCase.text, {
+  const prepared = LABELLED_EVAL_DATASET.map((tc) => {
+    const sanitized = sanitizeUntrustedText(tc.text, MAX_MESSAGE_LENGTH);
+    return {
+      tc,
+      sanitized,
+      maskedMessage: maskPii(sanitized),
+    };
+  });
+
+  const extractions = await extractBatchWithGeminiCascade(
+    prepared.map((p) => p.maskedMessage),
+    apiKey
+  );
+
+  const results = extractions.map((extraction, idx) => {
+    const item = prepared[idx]!;
+    return finalizeIncidentCard(item.sanitized, item.maskedMessage, extraction, {
       apiKey,
-      idFactory: () => testCase.id,
+      idFactory: () => item.tc.id,
     });
+  });
+
+  for (let i = 0; i < LABELLED_EVAL_DATASET.length; i += 1) {
+    const testCase = LABELLED_EVAL_DATASET[i]!;
+    const result = results[i]!;
 
     const urgencyOk = result.urgency === testCase.expectedUrgency;
     if (urgencyOk) {

@@ -87,7 +87,8 @@ export function useTriageDashboard() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ messages: cleaned }),
-        }
+        },
+        35_000
       );
 
       setFallbackNotice(result.queue.some((c) => c.source === "fallback"));
@@ -128,7 +129,8 @@ export function useTriageDashboard() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ messages: replayTexts }),
-        }
+        },
+        35_000
       );
 
       setFallbackNotice(result.queue.some((c) => c.source === "fallback"));
@@ -153,7 +155,11 @@ export function useTriageDashboard() {
     setIsEvaluating(true);
     setErrorMessage(null);
     try {
-      const metrics = await fetchJsonWithTimeout<TrustEvalMetrics>("/api/eval");
+      const metrics = await fetchJsonWithTimeout<TrustEvalMetrics>(
+        "/api/eval",
+        {},
+        35_000
+      );
       setEvalMetrics(metrics);
     } catch (err: unknown) {
       setErrorMessage(getErrorMessage(err));
