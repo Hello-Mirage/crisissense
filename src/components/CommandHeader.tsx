@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
 import { LOCALE_STRINGS } from "@/lib/constants";
 import type { SupportedLocale } from "@/lib/types";
 
@@ -9,27 +8,11 @@ interface CommandHeaderProps {
   onLocaleChange: (locale: SupportedLocale) => void;
   darkMode: boolean;
   onToggleDarkMode: () => void;
-  onSimulateNight: () => void;
-  isSimulating: boolean;
-  isSubmitting: boolean;
-  onSubmitMessages: (messages: string[]) => Promise<void>;
   showTrustPanel: boolean;
   onToggleTrustPanel: () => void;
   fallbackNotice: boolean;
-  inputText?: string;
-  onInputTextChange?: (value: string) => void;
   onOpenSettings?: () => void;
   showSettings?: boolean;
-}
-
-interface SpeechRecognitionInstance {
-  lang: string;
-  interimResults: boolean;
-  onresult:
-    | ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void)
-    | null;
-  onerror: (() => void) | null;
-  start: () => void;
 }
 
 const LOCALE_OPTIONS: Array<{ code: SupportedLocale; label: string }> = [
@@ -43,83 +26,13 @@ export function CommandHeader({
   onLocaleChange,
   darkMode,
   onToggleDarkMode,
-  onSimulateNight,
-  isSimulating,
-  isSubmitting,
-  onSubmitMessages,
   showTrustPanel,
   onToggleTrustPanel,
   fallbackNotice,
-  inputText,
-  onInputTextChange,
   onOpenSettings,
   showSettings = false,
 }: CommandHeaderProps) {
   const strings = LOCALE_STRINGS[locale];
-  const [localText, setLocalText] = useState("");
-  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
-
-  const text = inputText !== undefined ? inputText : localText;
-  const setText = (next: string | ((prev: string) => string)) => {
-    const resolved = typeof next === "function" ? next(text) : next;
-    if (onInputTextChange) {
-      onInputTextChange(resolved);
-    } else {
-      setLocalText(resolved);
-    }
-  };
-
-  const detectedLines = text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  const isBulkDetected = detectedLines.length > 1;
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (detectedLines.length === 0) return;
-    await onSubmitMessages(detectedLines);
-    setText("");
-  };
-
-  const handleVoiceInput = () => {
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionInstance;
-      webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
-    };
-    const Recognition = win.SpeechRecognition ?? win.webkitSpeechRecognition;
-
-    if (!Recognition) {
-      setVoiceNotice("Voice input is not supported in this browser.");
-      return;
-    }
-
-    setVoiceNotice("Listening...");
-    const recognition = new Recognition();
-    recognition.lang =
-      locale === "hi" ? "hi-IN" : locale === "bn" ? "bn-IN" : "en-IN";
-    recognition.interimResults = false;
-
-    recognition.onresult = (event) => {
-      const transcript = event.results[0]?.[0]?.transcript ?? "";
-      if (transcript) {
-        setText((prev) => (prev ? `${prev} ${transcript}` : transcript));
-      }
-      setVoiceNotice(null);
-    };
-
-    recognition.onerror = () => {
-      setVoiceNotice("Voice capture failed. Please type instead.");
-    };
-
-    recognition.start();
-  };
-
-  const bannerText =
-    voiceNotice ??
-    (fallbackNotice
-      ? "AI service is not configured or unavailable. Rule-based fallback read this message — treat results with extra care."
-      : null);
 
   return (
     <>
@@ -140,15 +53,6 @@ export function CommandHeader({
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={onSimulateNight}
-            disabled={isSimulating}
-            className="krisis-btn"
-          >
-            {isSimulating ? "Simulating..." : strings.simulateNightLabel}
-          </button>
 
           <button
             type="button"
@@ -182,39 +86,10 @@ export function CommandHeader({
         </div>
       </header>
 
-      <section aria-label={strings.intakeHeading} className="krisis-intake-bar">
-        <form onSubmit={handleSubmit} className="cmd krisis-cmd">
-          <textarea
-            aria-label={strings.intakeHeading}
-            rows={isBulkDetected ? 4 : 2}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={`${strings.intakePlaceholder} (paste multiple lines for bulk)`}
-          />
-          <button
-            type="submit"
-            disabled={isSubmitting || detectedLines.length === 0}
-            className="krisis-btn krisis-btn-go"
-          >
-            {isSubmitting
-              ? "..."
-              : isBulkDetected
-              ? `${strings.submitLabel} (${detectedLines.length})`
-              : strings.submitLabel}
-          </button>
-          <button
-            type="button"
-            onClick={handleVoiceInput}
-            className="krisis-btn"
-          >
-            {strings.voiceLabel}
-          </button>
-        </form>
-      </section>
-
-      {bannerText && (
+      {fallbackNotice && (
         <p className="krisis-banner" role="status">
-          {bannerText}
+          AI service is not configured or unavailable. Rule-based fallback read
+          this message — treat results with extra care.
         </p>
       )}
     </>

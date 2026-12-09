@@ -3,14 +3,12 @@
 import { LOCALE_STRINGS } from "@/lib/constants";
 import type { IncidentCard, SupportedLocale, UrgencyLevel } from "@/lib/types";
 
-export type QueueTab = "ranked" | "verify";
+export type QueueMode = "ranked" | "verify";
 
 interface IncidentQueueListProps {
   locale: SupportedLocale;
-  activeTab: QueueTab;
-  onTabChange: (tab: QueueTab) => void;
-  rankedCards: IncidentCard[];
-  verifyCards: IncidentCard[];
+  mode: QueueMode;
+  cards: IncidentCard[];
   selectedId: string | null;
   onSelectCard: (id: string) => void;
 }
@@ -19,52 +17,28 @@ const SEVERITIES: UrgencyLevel[] = ["Critical", "High", "Medium", "Low"];
 
 export function IncidentQueueList({
   locale,
-  activeTab,
-  onTabChange,
-  rankedCards,
-  verifyCards,
+  mode,
+  cards,
   selectedId,
   onSelectCard,
 }: IncidentQueueListProps) {
   const strings = LOCALE_STRINGS[locale];
-  const currentCards = activeTab === "ranked" ? rankedCards : verifyCards;
 
   const groups: Array<{ key: string; label: string; cards: IncidentCard[] }> =
-    activeTab === "ranked"
+    mode === "ranked"
       ? SEVERITIES.map((sev) => ({
           key: sev,
           label: sev,
-          cards: rankedCards.filter((c) => c.urgency === sev),
+          cards: cards.filter((c) => c.urgency === sev),
         })).filter((g) => g.cards.length > 0)
-      : verifyCards.length > 0
-      ? [{ key: "Vfy", label: strings.verifyTab, cards: verifyCards }]
+      : cards.length > 0
+      ? [{ key: "Vfy", label: strings.verifyTab, cards }]
       : [];
 
   return (
     <nav aria-label="Incident queue">
-      <div className="krisis-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "ranked"}
-          onClick={() => onTabChange("ranked")}
-        >
-          <span>{strings.rankedTab}</span>
-          <span className="krisis-cnt">{rankedCards.length}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "verify"}
-          onClick={() => onTabChange("verify")}
-        >
-          <span>{strings.verifyTab}</span>
-          <span className="krisis-cnt">{verifyCards.length}</span>
-        </button>
-      </div>
-
       <div className="krisis-list" role="log" aria-live="polite">
-        {currentCards.length === 0 ? (
+        {cards.length === 0 ? (
           <p className="py-6 text-sm italic text-[var(--mut)]">
             {strings.emptyQueue}
           </p>

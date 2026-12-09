@@ -21,7 +21,7 @@ describe("HomePage integration", () => {
     vi.restoreAllMocks();
   });
 
-  it("opens directly into Krisis console, supports Simulate Night, Verified map tab, offline fallback, Settings, and alerts", async () => {
+  it("supports 4 accessible tabs (Add report, Ranked queue, Needs verification, Verified map), offline fallback, Settings, and shortcuts", async () => {
     const fetchMock = vi
       .fn()
       // 1. /api/triage Analyze (8) from Simulate Night
@@ -137,31 +137,44 @@ describe("HomePage integration", () => {
 
     render(<HomePage />);
 
+    // Skip link & Tab 1 (Add report) active on initial load
     expect(
-      screen.getByRole("heading", { level: 1, name: "Krisis" })
+      screen.getByRole("link", { name: /Skip to main content/i })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: "Add report" })
+    ).toHaveAttribute("aria-selected", "true");
 
     // Simulate night pastes 8 lines and waits for Analyze (8)
     fireEvent.click(screen.getByRole("button", { name: "Simulate night" }));
     fireEvent.click(screen.getByRole("button", { name: "Analyze (8)" }));
 
     await waitFor(() => {
-      expect(
-        screen.getAllByText(/People trapped on 2nd floor/i).length
-      ).toBeGreaterThan(0);
+      expect(screen.getByText(/AI Simulation Check:/i)).toBeInTheDocument();
     });
 
-    expect(screen.getByText(/AI Simulation Check:/i)).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: /Dismiss simulation check/i })
     );
+
+    // Jump from Intake summary to Ranked queue tab
+    fireEvent.click(screen.getByRole("tab", { name: /Ranked queue/i }));
+    expect(
+      screen.getAllByText(/People trapped on 2nd floor/i).length
+    ).toBeGreaterThan(0);
 
     // Keyboard shortcut c confirms card
     fireEvent.keyDown(window, { key: "c" });
     expect(screen.getByText("Confirmed by operator")).toBeInTheDocument();
 
-    // Switch to Verified map tab, verify map renders, then return to Triage console
-    fireEvent.click(screen.getByRole("tab", { name: /Verified map/i }));
+    // Keyboard ArrowRight switches tabs: Ranked -> Needs verification -> Verified map
+    const tablist = screen.getByRole("tablist", { name: "Krisis sections" });
+    fireEvent.keyDown(tablist, { key: "ArrowRight" });
+    expect(
+      screen.getByRole("tab", { name: /Needs verification/i })
+    ).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(tablist, { key: "ArrowRight" });
     await waitFor(
       () => {
         expect(
@@ -170,11 +183,16 @@ describe("HomePage integration", () => {
       },
       { timeout: 5000 }
     );
-    fireEvent.click(screen.getByRole("tab", { name: /Triage console/i }));
+
+    // ArrowLeft back to Needs verification, then Add report tab
+    fireEvent.keyDown(tablist, { key: "ArrowLeft" });
+    fireEvent.click(screen.getByRole("tab", { name: "Add report" }));
 
     // Manual message triggers offline fallback when fetch fails
     const textbox = screen.getByRole("textbox", { name: /Citizen message/i });
-    fireEvent.change(textbox, { target: { value: "Howrah station road tree fallen" } });
+    fireEvent.change(textbox, {
+      target: { value: "Howrah station road tree fallen" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
 
     await waitFor(() => {
@@ -188,36 +206,29 @@ describe("HomePage integration", () => {
     expect(
       screen.getByRole("dialog", { name: /Coordinator Messaging Settings/i })
     ).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText("123456:ABC-DEF..."), {
-      target: { value: "demo-tok" },
-    });
     fireEvent.click(screen.getByRole("button", { name: "Test Both Channels" }));
     await waitFor(() => {
       expect(screen.getByText(/Telegram preview ready/i)).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
 
-    // Toggle dark mode, switch to Ranked tab, navigate with j/k, select row, edit/save, send alert
+    // Switch to Ranked queue, select Salt Lake row, edit/save, send alert, reject via 'r'
     fireEvent.click(screen.getByRole("button", { name: /Switch light or dark/i }));
-    fireEvent.click(screen.getByRole("tab", { name: /Ranked/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Ranked queue/i }));
     fireEvent.keyDown(window, { key: "j" });
     fireEvent.keyDown(window, { key: "k" });
-    const saltLakeRow = screen.getByRole("button", {
-      name: /Salt Lake Sector V/i,
-    });
-    fireEvent.click(saltLakeRow);
+    fireEvent.click(
+      screen.getByRole("button", { name: /Salt Lake Sector V/i })
+    );
     fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     fireEvent.click(screen.getByRole("button", { name: "Telegram Alert" }));
     await waitFor(() => {
       expect(screen.getByText(/Coordinator alert preview/i)).toBeInTheDocument();
     });
-
-    // Switch to Needs verification, navigate, reject on Ranked, then Hindi UI, then Trust Panel error
-    fireEvent.click(screen.getByRole("tab", { name: /Needs verification/i }));
-    fireEvent.keyDown(window, { key: "j" });
-    fireEvent.click(screen.getByRole("tab", { name: /Ranked/i }));
     fireEvent.keyDown(window, { key: "r" });
+
+    // Switch to Hindi UI, trigger Trust Panel error
     fireEvent.click(screen.getByRole("button", { name: "हिन्दी" }));
     fireEvent.click(screen.getByRole("button", { name: "विश्वास पैनल" }));
 

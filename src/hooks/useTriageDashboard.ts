@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { QueueTab } from "@/components/IncidentQueueList";
 import type { TrustEvalMetrics } from "@/lib/evalDataset";
 import { fetchJsonWithTimeout, getErrorMessage } from "@/lib/http";
 import type {
@@ -21,7 +20,7 @@ import {
 } from "@/lib/simulateNight";
 import type { IncidentCard, SupportedLocale, UrgencyLevel } from "@/lib/types";
 
-export type WorkspaceView = "console" | "map";
+export type WorkspaceTab = "intake" | "ranked" | "verify" | "map";
 
 interface TriageApiResponse {
   queue: IncidentCard[];
@@ -41,9 +40,8 @@ interface IntegrationTestApiResponse {
 export function useTriageDashboard() {
   const [locale, setLocale] = useState<SupportedLocale>("en");
   const [darkMode, setDarkMode] = useState(false);
-  const [workspaceView, setWorkspaceView] = useState<WorkspaceView>("console");
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("intake");
   const [queue, setQueue] = useState<IncidentCard[]>([]);
-  const [activeTab, setActiveTab] = useState<QueueTab>("ranked");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [intakeText, setIntakeText] = useState("");
   const [pendingSimulationCheck, setPendingSimulationCheck] = useState(false);
@@ -111,7 +109,7 @@ export function useTriageDashboard() {
     [liveCards]
   );
 
-  const currentList = activeTab === "ranked" ? rankedCards : verifyCards;
+  const currentList = workspaceTab === "verify" ? verifyCards : rankedCards;
 
   const selectedCard = useMemo(() => {
     const found = currentList.find((c) => c.id === selectedId);
@@ -122,7 +120,8 @@ export function useTriageDashboard() {
     (result: TriageApiResponse) => {
       setFallbackNotice(result.queue.some((c) => c.source === "fallback"));
 
-      if (pendingSimulationCheck) {
+      const wasSimCheck = pendingSimulationCheck;
+      if (wasSimCheck) {
         setSimulationReport(evaluateSimulationResult(result.queue));
         setPendingSimulationCheck(false);
       }
@@ -138,8 +137,12 @@ export function useTriageDashboard() {
       const first = result.queue[0];
       if (first) {
         setSelectedId(first.id);
-        if (first.verificationStatus === "needs_verification") {
-          setActiveTab("verify");
+        if (!wasSimCheck) {
+          setWorkspaceTab(
+            first.verificationStatus === "needs_verification"
+              ? "verify"
+              : "ranked"
+          );
         }
       }
     },
@@ -356,7 +359,9 @@ export function useTriageDashboard() {
   }, []);
 
   useEffect(() => {
-    if (showSettings || workspaceView !== "console") return;
+    if (showSettings || (workspaceTab !== "ranked" && workspaceTab !== "verify")) {
+      return;
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -385,7 +390,7 @@ export function useTriageDashboard() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     showSettings,
-    workspaceView,
+    workspaceTab,
     currentList,
     selectedCard,
     confirmIncident,
@@ -397,12 +402,10 @@ export function useTriageDashboard() {
     setLocale,
     darkMode,
     setDarkMode,
-    workspaceView,
-    setWorkspaceView,
+    workspaceTab,
+    setWorkspaceTab,
     verifiedMapCount,
     queue,
-    activeTab,
-    setActiveTab,
     rankedCards,
     verifyCards,
     selectedCard,
@@ -410,7 +413,6 @@ export function useTriageDashboard() {
     intakeText,
     setIntakeText,
     isSubmitting,
-    isSimulating: false,
     simulationReport,
     setSimulationReport,
     errorMessage,

@@ -76,7 +76,8 @@ export interface LocaleStrings {
   mergedHeading: string;
   emptyQueue: string;
   settingsLabel: string;
-  consoleTab: string;
+  intakeTab: string;
+  rankedQueueTab: string;
   alertCoordinatorLabel: string;
 }
 
@@ -111,9 +112,10 @@ export const LOCALE_STRINGS: Record<SupportedLocale, LocaleStrings> = {
     notStated: "Not stated",
     fromLabel: "from",
     mergedHeading: "Merged reports",
-    emptyQueue: "Nothing here yet. Paste a message above, or run Simulate night.",
+    emptyQueue: "Nothing here yet. Paste a message in Intake, or run Simulate night.",
     settingsLabel: "Settings",
-    consoleTab: "Triage console",
+    intakeTab: "Add report",
+    rankedQueueTab: "Ranked queue",
     alertCoordinatorLabel: "Alert coordinator",
   },
   hi: {
@@ -145,9 +147,10 @@ export const LOCALE_STRINGS: Record<SupportedLocale, LocaleStrings> = {
     notStated: "नहीं बताया",
     fromLabel: "स्रोत",
     mergedHeading: "मिलाई गई रिपोर्ट",
-    emptyQueue: "अभी कोई रिपोर्ट नहीं है। ऊपर संदेश लिखें या सिमुलेशन चलाएं।",
+    emptyQueue: "अभी कोई रिपोर्ट नहीं है। इनपुट टैब में संदेश लिखें या सिमुलेशन चलाएं।",
     settingsLabel: "सेटिंग्स",
-    consoleTab: "ट्राइएज कंसोल",
+    intakeTab: "संदेश जोड़ें",
+    rankedQueueTab: "प्राथमिकता सूची",
     alertCoordinatorLabel: "समन्वयक को अलर्ट",
   },
   bn: {
@@ -179,9 +182,10 @@ export const LOCALE_STRINGS: Record<SupportedLocale, LocaleStrings> = {
     notStated: "বলা নেই",
     fromLabel: "উৎস",
     mergedHeading: "একত্র রিপোর্ট",
-    emptyQueue: "এখনও কিছু নেই। উপরে বার্তা দিন বা সিমুলেশন চালান।",
+    emptyQueue: "এখনও কিছু নেই। ইনপুট ট্যাবে বার্তা দিন বা সিমুলেশন চালান।",
     settingsLabel: "সেটিংস",
-    consoleTab: "ট্রায়াজ কনসোল",
+    intakeTab: "বার্তা যোগ করুন",
+    rankedQueueTab: "অগ্রাধিকার তালিকা",
     alertCoordinatorLabel: "সমন্বয়ককে সতর্কতা",
   },
 };
