@@ -1,14 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { QueueTab } from "@/components/IncidentQueueList";
 import type { TrustEvalMetrics } from "@/lib/evalDataset";
 import { fetchJsonWithTimeout, getErrorMessage } from "@/lib/http";
 import { resolveVerifiedCoordinates } from "@/lib/locations";
-import { mergeIncidentIntoQueue } from "@/lib/pipeline/deduper";
+import { mergeIncidentIntoQueue, sortQueueByPriority } from "@/lib/pipeline/deduper";
 import { SIMULATE_NIGHT_MESSAGES } from "@/lib/simulateNight";
 import type { IncidentCard, SupportedLocale, UrgencyLevel } from "@/lib/types";
-
-export type QueueFilter = "all" | "needs_verification" | UrgencyLevel;
 
 interface TriageApiResponse {
   queue: IncidentCard[];
@@ -20,10 +19,12 @@ export function useTriageDashboard() {
   const [locale, setLocale] = useState<SupportedLocale>("en");
   const [darkMode, setDarkMode] = useState(false);
   const [queue, setQueue] = useState<IncidentCard[]>([]);
-  const [filter, setFilter] = useState<QueueFilter>("all");
+  const [activeTab, setActiveTab] = useState<QueueTab>("ranked");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState(false);
   const [showTrustPanel, setShowTrustPanel] = useState(false);
   const [evalMetrics, setEvalMetrics] = useState<TrustEvalMetrics | null>(null);
   const [isEvaluating, setIsEvaluating] = useState(false);
@@ -34,6 +35,34 @@ export function useTriageDashboard() {
       darkMode ? "dark" : "light"
     );
   }, [darkMode]);
+
+  const liveCards = useMemo(
+    () => queue.filter((c) => c.verificationStatus !== "rejected"),
+    [queue]
+  );
+
+  const rankedCards = useMemo(
+    () =>
+      sortQueueByPriority(
+        liveCards.filter((c) => c.verificationStatus !== "needs_verification")
+      ),
+    [liveCards]
+  );
+
+  const verifyCards = useMemo(
+    () =>
+      [...liveCards]
+        .filter((c) => c.verificationStatus === "needs_verification")
+        .sort((a, b) => b.confidence - a.confidence),
+    [liveCards]
+  );
+
+  const currentList = activeTab === "ranked" ? rankedCards : verifyCards;
+
+  const selectedCard = useMemo(() => {
+    const found = currentList.find((c) => c.id === selectedId);
+    return found ?? currentList[0] ?? null;
+  }, [currentList, selectedId]);
 
   const submitMessages = useCallback(async (messages: string[]) => {
     const cleaned = messages.map((m) => m.trim()).filter((m) => m.length > 0);
@@ -54,6 +83,8 @@ export function useTriageDashboard() {
         }
       );
 
+      setFallbackNotice(result.queue.some((c) => c.source === "fallback"));
+
       setQueue((prev) => {
         let nextQueue = [...prev];
         for (const card of result.queue) {
@@ -61,6 +92,14 @@ export function useTriageDashboard() {
         }
         return nextQueue;
       });
+
+      const first = result.queue[0];
+      if (first) {
+        setSelectedId(first.id);
+        if (first.verificationStatus === "needs_verification") {
+          setActiveTab("verify");
+        }
+      }
     } catch (err: unknown) {
       setErrorMessage(getErrorMessage(err));
     } finally {
@@ -81,6 +120,8 @@ export function useTriageDashboard() {
           body: JSON.stringify({ messages: replayTexts }),
         }
       );
+
+      setFallbackNotice(result.queue.some((c) => c.source === "fallback"));
 
       setQueue((prev) => {
         let nextQueue = [...prev];
@@ -166,15 +207,34 @@ export function useTriageDashboard() {
     );
   }, []);
 
-  const filteredQueue = useMemo(() => {
-    return queue.filter((card) => {
-      if (filter === "all") return card.verificationStatus !== "rejected";
-      if (filter === "needs_verification") {
-        return card.verificationStatus === "needs_verification";
+  // Keyboard shortcuts: j/k to navigate queue, c/r to confirm/reject selected card
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || e.ctrlKey || e.metaKey)
+      ) {
+        return;
       }
-      return card.urgency === filter && card.verificationStatus !== "rejected";
-    });
-  }, [queue, filter]);
+
+      const idx = currentList.findIndex((c) => c.id === selectedCard?.id);
+      if (e.key === "j" && idx >= 0 && currentList[idx + 1]) {
+        setSelectedId(currentList[idx + 1]!.id);
+      } else if (e.key === "k" && idx > 0 && currentList[idx - 1]) {
+        setSelectedId(currentList[idx - 1]!.id);
+      } else if (selectedCard) {
+        if (e.key === "c" && selectedCard.location) {
+          confirmIncident(selectedCard.id);
+        } else if (e.key === "r") {
+          rejectIncident(selectedCard.id);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [currentList, selectedCard, confirmIncident, rejectIncident]);
 
   return {
     locale,
@@ -182,12 +242,16 @@ export function useTriageDashboard() {
     darkMode,
     setDarkMode,
     queue,
-    filteredQueue,
-    filter,
-    setFilter,
+    activeTab,
+    setActiveTab,
+    rankedCards,
+    verifyCards,
+    selectedCard,
+    setSelectedId,
     isSubmitting,
     isSimulating,
     errorMessage,
+    fallbackNotice,
     showTrustPanel,
     toggleTrustPanel,
     evalMetrics,

@@ -39,6 +39,7 @@ export function mergeIncidentIntoQueue(
     ...target,
     duplicateCount: target.duplicateCount + 1,
     mergedReportIds: [...target.mergedReportIds, incoming.id],
+    mergedMessages: [...(target.mergedMessages ?? []), incoming.maskedMessage],
     peopleCount:
       target.peopleCount !== null && incoming.peopleCount !== null
         ? Math.max(target.peopleCount, incoming.peopleCount)

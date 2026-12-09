@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TrustPanel } from "./TrustPanel";
 
 describe("TrustPanel", () => {
-  it("renders metrics and triggers re-evaluation", () => {
+  it("renders metrics table and triggers re-evaluation", () => {
     const onReRunEval = vi.fn();
     render(
       <TrustPanel
@@ -24,7 +24,7 @@ describe("TrustPanel", () => {
     expect(screen.getByText("0%")).toBeInTheDocument();
     expect(screen.getByText("6/6")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Re-run Eval/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Re-run" }));
     expect(onReRunEval).toHaveBeenCalledTimes(1);
   });
 });

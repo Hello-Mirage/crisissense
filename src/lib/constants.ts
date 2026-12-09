@@ -24,37 +24,37 @@ export const URGENCY_CONFIG: Record<UrgencyLevel, UrgencyConfig> = {
   Critical: {
     level: "Critical",
     rank: 0,
-    badgeClass: "badge-critical",
-    accentColor: "#dc2626",
+    badgeClass: "Critical",
+    accentColor: "#D32F2F",
   },
   High: {
     level: "High",
     rank: 1,
-    badgeClass: "badge-high",
-    accentColor: "#ea580c",
+    badgeClass: "High",
+    accentColor: "#EF7B00",
   },
   Medium: {
     level: "Medium",
     rank: 2,
-    badgeClass: "badge-medium",
-    accentColor: "#ca8a04",
+    badgeClass: "Medium",
+    accentColor: "#F2C200",
   },
   Low: {
     level: "Low",
     rank: 3,
-    badgeClass: "badge-low",
-    accentColor: "#0284c7",
+    badgeClass: "Low",
+    accentColor: "#1F7A48",
   },
 };
 
 export interface LocaleStrings {
   appTitle: string;
-  subtitle: string;
   disclaimer: string;
   intakeHeading: string;
   intakePlaceholder: string;
   bulkPlaceholder: string;
-  queueHeading: string;
+  rankedTab: string;
+  verifyTab: string;
   mapHeading: string;
   submitLabel: string;
   bulkModeLabel: string;
@@ -66,86 +66,110 @@ export interface LocaleStrings {
   confirmLabel: string;
   editLabel: string;
   rejectLabel: string;
+  srcHeading: string;
+  fieldsHeading: string;
+  pipeHeading: string;
+  sugHeading: string;
   suggestionsNote: string;
-  unknownLocation: string;
+  notStated: string;
+  fromLabel: string;
+  mergedHeading: string;
   emptyQueue: string;
 }
 
 export const LOCALE_STRINGS: Record<SupportedLocale, LocaleStrings> = {
   en: {
-    appTitle: "Krisis — AI Emergency Triage Command Center",
-    subtitle: "Ranked, explainable, human-verified disaster triage",
+    appTitle: "Krisis",
     disclaimer:
-      "Decision-support prototype only — not a replacement for official emergency services.",
-    intakeHeading: "Citizen Report Intake",
+      "Decision-support prototype. Not an emergency service. Nothing here is sent or dispatched.",
+    intakeHeading: "Citizen message",
     intakePlaceholder:
-      "Paste a citizen message in Hindi, Bengali (Romanized), or English...",
+      "Paste a citizen message: Hindi, Bengali (romanized) or English",
     bulkPlaceholder:
       "Paste multiple citizen reports (one per line, max 50)...",
-    queueHeading: "Priority Action Queue",
-    mapHeading: "Verified Incident Map",
-    submitLabel: "Analyze Report",
-    bulkModeLabel: "Bulk Mode",
-    singleModeLabel: "Single Mode",
-    voiceLabel: "Voice Input",
-    simulateNightLabel: "Simulate Night",
-    trustPanelLabel: "Trust & Eval",
-    needsVerificationLabel: "Needs Human Verification",
+    rankedTab: "Ranked",
+    verifyTab: "Needs verification",
+    mapHeading: "Verified map",
+    submitLabel: "Analyze",
+    bulkModeLabel: "Bulk",
+    singleModeLabel: "Single",
+    voiceLabel: "Voice",
+    simulateNightLabel: "Simulate night",
+    trustPanelLabel: "Trust panel",
+    needsVerificationLabel: "Needs verification",
     confirmLabel: "Confirm",
     editLabel: "Edit",
     rejectLabel: "Reject",
-    suggestionsNote: "AI Suggestions Only — Operator Confirmation Required",
-    unknownLocation: "Unknown (Not Stated)",
-    emptyQueue: "No incident reports yet. Submit a report or run Simulate Night.",
+    srcHeading: "Message as received",
+    fieldsHeading: "What was pulled out",
+    pipeHeading: "How it was decided",
+    sugHeading: "Suggested response",
+    suggestionsNote: "A person decides and dispatches. This app sends nothing.",
+    notStated: "Not stated",
+    fromLabel: "from",
+    mergedHeading: "Merged reports",
+    emptyQueue: "Nothing here yet. Paste a message above, or run Simulate night.",
   },
   hi: {
-    appTitle: "Krisis — एआई आपातकालीन ट्राइएज कमांड सेंटर",
-    subtitle: "क्रमबद्ध, स्पष्ट और मानव-सत्यापित आपदा सहायता कतार",
+    appTitle: "Krisis",
     disclaimer:
-      "केवल निर्णय-सहायता प्रोटोटाइप — वास्तविक आपातकालीन सेवा का विकल्प नहीं।",
-    intakeHeading: "नागरिक रिपोर्ट इनपुट",
+      "निर्णय-सहायता प्रोटोटाइप। आपातकालीन सेवा नहीं। यहाँ से कुछ भेजा नहीं जाता।",
+    intakeHeading: "नागरिक संदेश",
     intakePlaceholder:
-      "हिंदी, बंगाली (रोमन), या अंग्रेज़ी में संदेश दर्ज करें...",
+      "हिंदी, बंगाली (रोमन), या अंग्रेज़ी में संदेश लिखें...",
     bulkPlaceholder: "कई संदेश पेस्ट करें (प्रति पंक्ति एक, अधिकतम 50)...",
-    queueHeading: "प्राथमिकता कार्य सूची",
-    mapHeading: "सत्यापित घटना मानचित्र",
-    submitLabel: "रिपोर्ट जांचें",
-    bulkModeLabel: "बल्क मोड",
-    singleModeLabel: "सिंगल मोड",
-    voiceLabel: "वॉइस इनपुट",
-    simulateNightLabel: "नाइट सिमुलेशन",
-    trustPanelLabel: "विश्वसनीयता और मूल्यांकन",
-    needsVerificationLabel: "मानव सत्यापन आवश्यक",
-    confirmLabel: "पुष्टि करें",
-    editLabel: "संपादित करें",
-    rejectLabel: "अस्वीकार करें",
-    suggestionsNote: "केवल एआई सुझाव — ऑपरेटर की पुष्टि आवश्यक",
-    unknownLocation: "अज्ञात (संदेश में नहीं)",
-    emptyQueue: "अभी कोई रिपोर्ट नहीं है। रिपोर्ट दर्ज करें या नाइट सिमुलेशन चलाएं।",
+    rankedTab: "क्रमबद्ध",
+    verifyTab: "सत्यापन चाहिए",
+    mapHeading: "सत्यापित नक्शा",
+    submitLabel: "जाँचें",
+    bulkModeLabel: "बल्क",
+    singleModeLabel: "सिंगल",
+    voiceLabel: "आवाज़",
+    simulateNightLabel: "रात का सिमुलेशन",
+    trustPanelLabel: "विश्वास पैनल",
+    needsVerificationLabel: "सत्यापन चाहिए",
+    confirmLabel: "पुष्टि",
+    editLabel: "बदलें",
+    rejectLabel: "अस्वीकार",
+    srcHeading: "प्राप्त संदेश",
+    fieldsHeading: "निकाली गई जानकारी",
+    pipeHeading: "निर्णय कैसे हुआ",
+    sugHeading: "सुझाया गया जवाब",
+    suggestionsNote: "निर्णय और डिस्पैच इंसान करता है। यह ऐप कुछ नहीं भेजता।",
+    notStated: "नहीं बताया",
+    fromLabel: "स्रोत",
+    mergedHeading: "मिलाई गई रिपोर्ट",
+    emptyQueue: "अभी कोई रिपोर्ट नहीं है। ऊपर संदेश लिखें या सिमुलेशन चलाएं।",
   },
   bn: {
-    appTitle: "Krisis — এআই জরুরি ট্রায়াজ কমান্ড সেন্টার",
-    subtitle: "অগ্রাধিকারভিত্তিক, ব্যাখ্যাযোগ্য ও মানব-যাচাইকৃত দুর্যোগ সহায়তা",
+    appTitle: "Krisis",
     disclaimer:
-      "শুধুমাত্র সিদ্ধান্ত-সহায়তা প্রোটোটাইপ — প্রকৃত জরুরি পরিষেবার বিকল্প নয়।",
-    intakeHeading: "নাগরিক বার্তা ইনপুট",
+      "সিদ্ধান্ত-সহায়ক প্রোটোটাইপ। জরুরি পরিষেবা নয়। এখান থেকে কিছু পাঠানো হয় না।",
+    intakeHeading: "নাগরিক বার্তা",
     intakePlaceholder:
       "হিন্দি, বাংলা (রোমানাইজড), বা ইংরেজিতে বার্তা লিখুন...",
     bulkPlaceholder: "একাধিক বার্তা দিন (প্রতি লাইনে একটি, সর্বোচ্চ ৫০)...",
-    queueHeading: "অগ্রাধিকার অ্যাকশন কিউ",
-    mapHeading: "যাচাইকৃত ঘটনার মানচিত্র",
-    submitLabel: "বার্তা বিশ্লেষণ করুন",
-    bulkModeLabel: "বাল্ক মোড",
-    singleModeLabel: "সিঙ্গল মোড",
-    voiceLabel: "ভয়েস ইনপুট",
-    simulateNightLabel: "নাইট সিমুলেশন",
-    trustPanelLabel: "ট্রাস্ট ও মূল্যায়ন",
-    needsVerificationLabel: "মানব যাচাই প্রয়োজন",
-    confirmLabel: "নিশ্চিত করুন",
+    rankedTab: "র‍্যাঙ্ক",
+    verifyTab: "যাচাই দরকার",
+    mapHeading: "যাচাইকৃত মানচিত্র",
+    submitLabel: "বিশ্লেষণ",
+    bulkModeLabel: "বাল্ক",
+    singleModeLabel: "সিঙ্গল",
+    voiceLabel: "ভয়েস",
+    simulateNightLabel: "রাতের সিমুলেশন",
+    trustPanelLabel: "বিশ্বাস প্যানেল",
+    needsVerificationLabel: "যাচাই দরকার",
+    confirmLabel: "নিশ্চিত",
     editLabel: "সম্পাদনা",
     rejectLabel: "বাতিল",
-    suggestionsNote: "শুধুমাত্র এআই পরামর্শ — অপারেটর নিশ্চিতকরণ আবশ্যক",
-    unknownLocation: "অজানা (উল্লেখ নেই)",
-    emptyQueue: "এখনও কোনো বার্তা নেই। একটি বার্তা দিন বা নাইট সিমুলেশন চালান।",
+    srcHeading: "প্রাপ্ত বার্তা",
+    fieldsHeading: "যা বের করা হয়েছে",
+    pipeHeading: "সিদ্ধান্ত কীভাবে হলো",
+    sugHeading: "প্রস্তাবিত পদক্ষেপ",
+    suggestionsNote: "মানুষ সিদ্ধান্ত নিয়ে পাঠাবে। এই অ্যাপ কিছু পাঠায় না।",
+    notStated: "বলা নেই",
+    fromLabel: "উৎস",
+    mergedHeading: "একত্র রিপোর্ট",
+    emptyQueue: "এখনও কিছু নেই। উপরে বার্তা দিন বা সিমুলেশন চালান।",
   },
 };

@@ -178,6 +178,8 @@ describe("multi-agent triage pipeline", () => {
       suggestedTeams: ["1. Local Control Room Field Scout"],
       duplicateCount: 1,
       mergedReportIds: [],
+      mergedMessages: [],
+      evidence: { location: null, people: null, injuries: null, resources: null },
       coordinates: null,
       createdAtIso: "2026-12-10T01:00:00Z",
     };

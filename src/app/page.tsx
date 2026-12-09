@@ -2,8 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { CommandHeader } from "@/components/CommandHeader";
-import { IntakePanel } from "@/components/IntakePanel";
-import { PriorityQueue } from "@/components/PriorityQueue";
+import { IncidentDetailSheet } from "@/components/IncidentDetailSheet";
+import { IncidentQueueList } from "@/components/IncidentQueueList";
 import { TrustPanel } from "@/components/TrustPanel";
 import { useTriageDashboard } from "@/hooks/useTriageDashboard";
 
@@ -12,8 +12,8 @@ const VerifiedMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="krisis-card flex h-64 items-center justify-center text-sm text-slate-500">
-        Loading verified incident map...
+      <div className="flex h-60 items-center justify-center border border-[var(--line)] text-sm text-[var(--mut)]">
+        Loading verified map...
       </div>
     ),
   }
@@ -26,12 +26,16 @@ export default function HomePage() {
     darkMode,
     setDarkMode,
     queue,
-    filteredQueue,
-    filter,
-    setFilter,
+    activeTab,
+    setActiveTab,
+    rankedCards,
+    verifyCards,
+    selectedCard,
+    setSelectedId,
     isSubmitting,
     isSimulating,
     errorMessage,
+    fallbackNotice,
     showTrustPanel,
     toggleTrustPanel,
     evalMetrics,
@@ -53,55 +57,52 @@ export default function HomePage() {
         onToggleDarkMode={() => setDarkMode((prev) => !prev)}
         onSimulateNight={() => void runSimulateNight()}
         isSimulating={isSimulating}
+        isSubmitting={isSubmitting}
+        onSubmitMessages={submitMessages}
         showTrustPanel={showTrustPanel}
         onToggleTrustPanel={toggleTrustPanel}
+        fallbackNotice={fallbackNotice}
       />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 p-4 sm:p-6">
-        {errorMessage && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100"
-          >
-            {errorMessage}
-          </div>
-        )}
-
-        {showTrustPanel && (
-          <TrustPanel
-            metrics={evalMetrics}
-            isEvaluating={isEvaluating}
-            onReRunEval={() => void runTrustEval()}
-          />
-        )}
-
-        <div className="grid gap-6 lg:grid-cols-3">
-          <aside className="space-y-6 lg:col-span-1">
-            <IntakePanel
-              locale={locale}
-              isSubmitting={isSubmitting}
-              onSubmitMessages={submitMessages}
-            />
-            <VerifiedMap locale={locale} incidents={queue} />
-          </aside>
-
-          <div className="lg:col-span-2">
-            <PriorityQueue
-              locale={locale}
-              cards={filteredQueue}
-              allCardsCount={queue.length}
-              filter={filter}
-              onFilterChange={setFilter}
-              onConfirm={confirmIncident}
-              onEdit={editIncident}
-              onReject={rejectIncident}
-            />
-          </div>
+      {errorMessage && (
+        <div role="alert" className="krisis-error-banner">
+          {errorMessage}
         </div>
+      )}
+
+      <main className="krisis-app">
+        <IncidentQueueList
+          locale={locale}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          rankedCards={rankedCards}
+          verifyCards={verifyCards}
+          selectedId={selectedCard?.id ?? null}
+          onSelectCard={setSelectedId}
+        />
+
+        <IncidentDetailSheet
+          card={selectedCard}
+          locale={locale}
+          onConfirm={confirmIncident}
+          onEdit={editIncident}
+          onReject={rejectIncident}
+        />
+
+        <aside className="krisis-side">
+          <VerifiedMap locale={locale} incidents={queue} />
+          {showTrustPanel && (
+            <TrustPanel
+              metrics={evalMetrics}
+              isEvaluating={isEvaluating}
+              onReRunEval={() => void runTrustEval()}
+            />
+          )}
+        </aside>
       </main>
 
-      <footer className="border-t border-slate-200 px-6 py-4 text-center text-xs text-slate-500 dark:border-slate-800">
-        Krisis — Decision-Support Prototype. AI suggestions only; never auto-dispatches.
+      <footer className="border-t border-[var(--line)] px-6 py-4 text-center text-xs text-[var(--mut)]">
+        Krisis — Decision-support prototype. AI suggestions only; never auto-dispatches.
       </footer>
     </div>
   );

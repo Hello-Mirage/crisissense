@@ -22,6 +22,13 @@ export interface ExtractedReport {
   reason: string;
 }
 
+export interface EvidenceSpans {
+  location: string | null;
+  people: string | null;
+  injuries: string | null;
+  resources: string | null;
+}
+
 export interface IncidentCard extends ExtractedReport {
   id: string;
   maskedMessage: string;
@@ -32,6 +39,8 @@ export interface IncidentCard extends ExtractedReport {
   suggestedTeams: string[];
   duplicateCount: number;
   mergedReportIds: string[];
+  mergedMessages: string[];
+  evidence: EvidenceSpans;
   coordinates: { lat: number; lng: number } | null;
   createdAtIso: string;
 }

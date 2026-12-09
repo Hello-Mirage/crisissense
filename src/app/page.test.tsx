@@ -21,13 +21,13 @@ describe("HomePage integration", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders Krisis shell and handles Simulate Night, Trust Panel, and network error recovery", async () => {
+  it("renders Krisis flood-gauge console, supports Simulate Night, tabs, shortcuts, and error recovery", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({
+      vi.fn().mockResolvedValueOnce({
         ok: true,
         json: async () => ({
-          processedCount: 1,
+          processedCount: 2,
           mergedCount: 0,
           queue: [
             {
@@ -40,7 +40,7 @@ describe("HomePage integration", () => {
               urgency: "Critical",
               confidence: 0.88,
               reason: "People trapped on 2nd floor.",
-              maskedMessage: "Bhai Salt Lake Sector V mein paani 2nd floor",
+              maskedMessage: "Bhai Salt Lake mein paani 2nd floor 5 log",
               source: "fallback",
               modelUsed: null,
               verificationStatus: "auto_verified",
@@ -48,8 +48,43 @@ describe("HomePage integration", () => {
               suggestedTeams: ["1. NDRF Swift-Water / Rescue Boat Unit"],
               duplicateCount: 1,
               mergedReportIds: [],
+              mergedMessages: [],
+              evidence: {
+                location: "Salt Lake",
+                people: "5 log",
+                injuries: null,
+                resources: "paani",
+              },
               coordinates: { lat: 22.5726, lng: 88.4339 },
               createdAtIso: "2026-12-10T01:12:00Z",
+            },
+            {
+              id: "sim-2",
+              language: "English",
+              location: null,
+              peopleCount: null,
+              injuries: null,
+              resourcesNeeded: [],
+              urgency: "High",
+              confidence: 0.45,
+              reason: "Unclear distress report.",
+              maskedMessage: "Help water entering",
+              source: "fallback",
+              modelUsed: null,
+              verificationStatus: "needs_verification",
+              verificationReasons: ["Missing explicit location"],
+              suggestedTeams: ["1. Local Control Room Field Scout"],
+              duplicateCount: 1,
+              mergedReportIds: [],
+              mergedMessages: [],
+              evidence: {
+                location: null,
+                people: null,
+                injuries: null,
+                resources: null,
+              },
+              coordinates: null,
+              createdAtIso: "2026-12-10T01:14:00Z",
             },
           ],
         }),
@@ -59,40 +94,23 @@ describe("HomePage integration", () => {
     render(<HomePage />);
 
     expect(
-      screen.getByRole("heading", {
-        level: 1,
-        name: /Krisis — AI Emergency Triage Command Center/i,
-      })
+      screen.getByRole("heading", { level: 1, name: "Krisis" })
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Simulate Night/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Simulate night" }));
 
     await waitFor(() => {
       expect(
-        screen.getByText(/People trapped on 2nd floor/i)
-      ).toBeInTheDocument();
+        screen.getAllByText(/People trapped on 2nd floor/i).length
+      ).toBeGreaterThan(0);
     });
 
-    // Switch to Hindi UI
-    fireEvent.click(screen.getByRole("button", { name: "हिन्दी" }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /एआई आपातकालीन ट्राइएज कमांड सेंटर/i
-    );
+    // Keyboard shortcut c confirms selected card
+    fireEvent.keyDown(window, { key: "c" });
+    expect(screen.getByText("Confirmed by operator")).toBeInTheDocument();
 
-    // Simulate network failure on Trust Panel eval
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockRejectedValueOnce(new Error("Offline"))
-    );
-    fireEvent.click(screen.getByRole("button", { name: /विश्वसनीयता/i }));
-
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Offline");
-    });
-
-    // Switch back to EN, toggle dark mode, submit a single message, filter, confirm/edit/reject
-    fireEvent.click(screen.getByRole("button", { name: "EN" }));
-    fireEvent.click(screen.getByRole("button", { name: /Toggle dark mode/i }));
+    // Toggle dark mode, submit a new message, switch tabs, select row, edit & reject
+    fireEvent.click(screen.getByRole("button", { name: /Switch light or dark/i }));
 
     vi.stubGlobal(
       "fetch",
@@ -105,22 +123,29 @@ describe("HomePage integration", () => {
             {
               id: "man-1",
               language: "English",
-              location: null,
-              peopleCount: null,
+              location: "Howrah Station Area",
+              peopleCount: 2,
               injuries: null,
-              resourcesNeeded: [],
+              resourcesNeeded: ["Ambulance"],
               urgency: "High",
-              confidence: 0.5,
-              reason: "Unclear water report",
-              maskedMessage: "Water rising",
+              confidence: 0.82,
+              reason: "Tree fallen at Howrah",
+              maskedMessage: "Howrah station road tree fallen",
               source: "fallback",
               modelUsed: null,
-              verificationStatus: "needs_verification",
-              verificationReasons: ["Missing explicit location"],
-              suggestedTeams: ["1. Local Control Room Field Scout"],
+              verificationStatus: "auto_verified",
+              verificationReasons: [],
+              suggestedTeams: ["1. 108 Medical & Trauma Ambulance"],
               duplicateCount: 1,
               mergedReportIds: [],
-              coordinates: null,
+              mergedMessages: [],
+              evidence: {
+                location: "Howrah",
+                people: null,
+                injuries: null,
+                resources: null,
+              },
+              coordinates: { lat: 22.5839, lng: 88.3426 },
               createdAtIso: "2026-12-10T01:20:00Z",
             },
           ],
@@ -128,26 +153,45 @@ describe("HomePage integration", () => {
       })
     );
 
-    const textbox = screen.getByRole("textbox", { name: /Citizen Report Intake/i });
-    fireEvent.change(textbox, { target: { value: "Water rising" } });
-    fireEvent.click(screen.getByRole("button", { name: /Analyze Report/i }));
+    const textbox = screen.getByRole("textbox", { name: /Citizen message/i });
+    fireEvent.change(textbox, { target: { value: "Howrah station road tree fallen" } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Unclear water report/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Tree fallen at Howrah/i).length).toBeGreaterThan(0);
     });
 
-    // Filter to Needs Verification, then Confirm
-    fireEvent.click(screen.getByRole("button", { name: "Needs Verification" }));
-    expect(screen.getByText(/Unclear water report/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Confirm/i }));
+    // Navigate with j/k and select row
+    fireEvent.keyDown(window, { key: "j" });
+    fireEvent.keyDown(window, { key: "k" });
+    const howrahRow = screen.getByRole("button", { name: /Howrah Station Area/i });
+    fireEvent.click(howrahRow);
 
-    // Filter back to All Active, Edit, and Reject
-    fireEvent.click(screen.getByRole("button", { name: "All Active" }));
-    const editButtons = screen.getAllByRole("button", { name: /Edit/i });
-    fireEvent.click(editButtons[0]!);
+    // Edit & save
+    fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    const rejectButtons = screen.getAllByRole("button", { name: /Reject/i });
-    fireEvent.click(rejectButtons[0]!);
+    // Switch to Needs verification tab, then back to Ranked, then reject via 'r'
+    fireEvent.click(screen.getByRole("tab", { name: /Needs verification/i }));
+    expect(
+      screen.getAllByText(/Unclear distress report/i).length
+    ).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("tab", { name: /Ranked/i }));
+    fireEvent.keyDown(window, { key: "r" });
+
+    // Switch to Hindi UI
+    fireEvent.click(screen.getByRole("button", { name: "हिन्दी" }));
+    expect(screen.getByRole("tab", { name: /सत्यापन चाहिए/i })).toBeInTheDocument();
+
+    // Simulate network failure on Trust Panel eval
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValueOnce(new Error("Offline"))
+    );
+    fireEvent.click(screen.getByRole("button", { name: "विश्वास पैनल" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Offline");
+    });
   });
 });

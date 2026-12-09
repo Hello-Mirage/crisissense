@@ -1,6 +1,6 @@
 import { MAX_MESSAGE_LENGTH } from "../constants";
 import { maskPii, sanitizeUntrustedText } from "../security";
-import type { IncidentCard } from "../types";
+import type { EvidenceSpans, IncidentCard } from "../types";
 import { auditExtractedReport } from "./auditor";
 import { mergeIncidentIntoQueue } from "./deduper";
 import { extractWithGeminiCascade } from "./extractor";
@@ -15,6 +15,84 @@ export interface TriagePipelineOptions {
 
 function defaultIdFactory(): string {
   return `inc_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function findMatchingPhrase(
+  sourceText: string,
+  candidates: Array<string | null | undefined>
+): string | null {
+  const lower = sourceText.toLowerCase();
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const idx = lower.indexOf(candidate.toLowerCase());
+    if (idx >= 0) {
+      return sourceText.slice(idx, idx + candidate.length);
+    }
+  }
+  return null;
+}
+
+function deriveEvidenceSpans(
+  maskedMessage: string,
+  location: string | null,
+  peopleCount: number | null,
+  injuries: string | null,
+  resourcesNeeded: string[]
+): EvidenceSpans {
+  const locationSpan = location
+    ? findMatchingPhrase(maskedMessage, [
+        location,
+        ...location.split(/[,\s]+/).filter((t) => t.length >= 4),
+      ])
+    : null;
+
+  const peopleMatch =
+    peopleCount !== null
+      ? maskedMessage.match(
+          /\b\d{1,4}\s*(?:people|persons|log|lok|jana|family|members|kids|children|bacche)?\b/i
+        )?.[0] ?? null
+      : null;
+
+  const injurySpan = injuries
+    ? findMatchingPhrase(maskedMessage, [
+        "bleeding",
+        "unconscious",
+        "injured",
+        "ghayal",
+        "ahoto",
+        "zakhmi",
+        "sick",
+        "oshustho",
+      ])
+    : null;
+
+  const resourceSpan =
+    resourcesNeeded.length > 0
+      ? findMatchingPhrase(maskedMessage, [
+          "boat",
+          "nouka",
+          "ambulance",
+          "paani",
+          "pani",
+          "jol",
+          "water",
+          "food",
+          "khabar",
+          "khana",
+          "bijli",
+          "power",
+          "trapped",
+          "phase",
+          "atke",
+        ])
+      : null;
+
+  return {
+    location: locationSpan,
+    people: peopleMatch,
+    injuries: injurySpan,
+    resources: resourceSpan,
+  };
 }
 
 /**
@@ -72,6 +150,14 @@ export async function runTriageForMessage(
     suggestedTeams,
     duplicateCount: 1,
     mergedReportIds: [],
+    mergedMessages: [],
+    evidence: deriveEvidenceSpans(
+      maskedMessage,
+      audit.auditedReport.location,
+      audit.auditedReport.peopleCount,
+      audit.auditedReport.injuries,
+      audit.auditedReport.resourcesNeeded
+    ),
     coordinates: audit.coordinates,
     createdAtIso: options.nowIso ?? new Date().toISOString(),
   };
