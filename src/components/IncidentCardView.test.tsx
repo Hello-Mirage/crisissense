@@ -55,10 +55,16 @@ describe("IncidentCardView", () => {
     fireEvent.change(screen.getByPlaceholderText(/Verified location/i), {
       target: { value: "Salt Lake" },
     });
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "High" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onEdit).toHaveBeenCalledWith("inc-1", {
       location: "Salt Lake",
-      urgency: "Critical",
+      urgency: "High",
     });
+
+    fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   });
 });

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { IntakePanel } from "./IntakePanel";
 
@@ -30,6 +30,8 @@ describe("IntakePanel", () => {
       expect(onSubmitMessages).toHaveBeenCalledWith(["Line 1", "Line 2"]);
     });
 
+    fireEvent.click(screen.getByRole("button", { name: /Single Mode/i }));
+
     fireEvent.click(screen.getByRole("button", { name: /Voice Input/i }));
     expect(screen.getByRole("status")).toHaveTextContent(
       /Voice input not supported/i
@@ -57,13 +59,17 @@ describe("IntakePanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Voice Input/i }));
     expect(screen.getByRole("status")).toHaveTextContent(/Listening/i);
 
-    mockInstance.onresult?.({
-      results: [[{ transcript: "Help at Salt Lake" }]],
+    act(() => {
+      mockInstance.onresult?.({
+        results: [[{ transcript: "Help at Salt Lake" }]],
+      });
     });
     expect(textarea).toHaveValue("Help at Salt Lake");
 
     fireEvent.click(screen.getByRole("button", { name: /Voice Input/i }));
-    mockInstance.onerror?.();
+    act(() => {
+      mockInstance.onerror?.();
+    });
     expect(screen.getByRole("status")).toHaveTextContent(/Voice capture failed/i);
 
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
