@@ -183,7 +183,12 @@ export async function runTriageBatch(
   messages: string[],
   existingQueue: IncidentCard[] = [],
   options: TriagePipelineOptions = {}
-): Promise<{ queue: IncidentCard[]; processedCount: number; mergedCount: number }> {
+): Promise<{
+  queue: IncidentCard[];
+  processedCount: number;
+  mergedCount: number;
+  fallbackReason?: string;
+}> {
   const prepared = messages.map((raw) => {
     const sanitized = sanitizeUntrustedText(raw, MAX_MESSAGE_LENGTH);
     return {
@@ -196,6 +201,8 @@ export async function runTriageBatch(
     prepared.map((p) => p.maskedMessage),
     options.apiKey
   );
+
+  const fallbackReason = extractions.find((e) => e.fallbackReason)?.fallbackReason;
 
   const cards = extractions.map((extraction, idx) =>
     finalizeIncidentCard(
@@ -221,5 +228,6 @@ export async function runTriageBatch(
     queue,
     processedCount: cards.length,
     mergedCount,
+    fallbackReason,
   };
 }

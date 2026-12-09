@@ -26,6 +26,7 @@ interface TriageApiResponse {
   queue: IncidentCard[];
   processedCount: number;
   mergedCount: number;
+  fallbackReason?: string;
 }
 
 interface ServerIntegrationStatus {
@@ -50,6 +51,7 @@ export function useTriageDashboard() {
     useState<SimulationReport | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fallbackNotice, setFallbackNotice] = useState(false);
+  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
   const [showTrustPanel, setShowTrustPanel] = useState(false);
   const [evalMetrics, setEvalMetrics] = useState<TrustEvalMetrics | null>(null);
   const [isEvaluating, setIsEvaluating] = useState(false);
@@ -118,7 +120,9 @@ export function useTriageDashboard() {
 
   const applyTriageResult = useCallback(
     (result: TriageApiResponse) => {
-      setFallbackNotice(result.queue.some((c) => c.source === "fallback"));
+      const usedFallback = result.queue.some((c) => c.source === "fallback");
+      setFallbackNotice(usedFallback);
+      setFallbackReason(usedFallback ? result.fallbackReason ?? null : null);
 
       const wasSimCheck = pendingSimulationCheck;
       if (wasSimCheck) {
@@ -417,6 +421,7 @@ export function useTriageDashboard() {
     setSimulationReport,
     errorMessage,
     fallbackNotice,
+    fallbackReason,
     showTrustPanel,
     toggleTrustPanel,
     evalMetrics,

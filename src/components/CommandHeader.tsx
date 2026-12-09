@@ -11,6 +11,7 @@ interface CommandHeaderProps {
   showTrustPanel: boolean;
   onToggleTrustPanel: () => void;
   fallbackNotice: boolean;
+  fallbackReason?: string | null;
   onOpenSettings?: () => void;
   showSettings?: boolean;
 }
@@ -29,6 +30,7 @@ export function CommandHeader({
   showTrustPanel,
   onToggleTrustPanel,
   fallbackNotice,
+  fallbackReason,
   onOpenSettings,
   showSettings = false,
 }: CommandHeaderProps) {
@@ -88,8 +90,9 @@ export function CommandHeader({
 
       {fallbackNotice && (
         <p className="krisis-banner" role="status">
-          AI service is not configured or unavailable. Rule-based fallback read
-          this message — treat results with extra care.
+          Rule-based fallback active
+          {fallbackReason ? ` (${fallbackReason})` : ""} — treat results with
+          extra care.
         </p>
       )}
     </>

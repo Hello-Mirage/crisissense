@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { GEMINI_MODEL_CASCADE } from "../constants";
-import { fetchJsonWithTimeout, getErrorMessage } from "../http";
+import { getErrorMessage } from "../http";
 import { findExplicitLocationInText } from "../locations";
 import {
   buildBulkExtractorPrompt,
@@ -39,6 +39,7 @@ export interface ExtractionResult {
   source: TriageSource;
   modelUsed: string | null;
   isPrankOrSuspicious: boolean;
+  fallbackReason?: string;
 }
 
 const PRANK_PATTERNS = [
@@ -248,6 +249,45 @@ function parseGeminiJsonPayload(rawText: string): unknown {
   return JSON.parse(cleaned);
 }
 
+async function callGeminiWithErrorDetail(
+  endpoint: string,
+  body: string,
+  timeoutMs: number
+): Promise<GeminiApiResponse> {
+  const controller = new AbortController();
+  const timerId = setTimeout(() => {
+    controller.abort(new Error(`Request timed out after ${timeoutMs}ms`));
+  }, timeoutMs);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try {
+        const errBody = (await response.json()) as {
+          error?: { message?: string };
+        };
+        if (errBody.error?.message) {
+          detail = `HTTP ${response.status}: ${errBody.error.message}`;
+        }
+      } catch {
+        // ignore non-JSON error body
+      }
+      throw new Error(detail);
+    }
+
+    return (await response.json()) as GeminiApiResponse;
+  } finally {
+    clearTimeout(timerId);
+  }
+}
+
 /**
  * Extracts structured triage data using Gemini model cascade, falling back gracefully on failure.
  */
@@ -259,10 +299,15 @@ export async function extractWithGeminiCascade(
   const isInjection = detectPromptInjection(sanitizedMaskedText);
 
   if (!apiKey || apiKey === "your_gemini_api_key_here") {
-    return extractDeterministic(sanitizedMaskedText);
+    return {
+      ...extractDeterministic(sanitizedMaskedText),
+      fallbackReason:
+        "GEMINI_API_KEY is not configured in .env.local or Vercel Environment Variables.",
+    };
   }
 
   const prompt = buildExtractorPrompt(sanitizedMaskedText);
+  let lastError = "All Gemini models failed.";
 
   for (const model of GEMINI_MODEL_CASCADE) {
     try {
@@ -270,29 +315,27 @@ export async function extractWithGeminiCascade(
         apiKey
       )}`;
 
-      const payload = await fetchJsonWithTimeout<GeminiApiResponse>(
+      const payload = await callGeminiWithErrorDetail(
         endpoint,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: buildGeminiRequestBody(
-            model,
-            EXTRACTOR_SYSTEM_PROMPT,
-            prompt,
-            GEMINI_EXTRACTION_RESPONSE_SCHEMA
-          ),
-        },
+        buildGeminiRequestBody(
+          model,
+          EXTRACTOR_SYSTEM_PROMPT,
+          prompt,
+          GEMINI_EXTRACTION_RESPONSE_SCHEMA
+        ),
         10_000
       );
 
       const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) {
+        lastError = `${model} returned empty content.`;
         continue;
       }
 
       const parsedJson = parseGeminiJsonPayload(rawText);
       const validated = ExtractedReportSchema.safeParse(parsedJson);
       if (!validated.success) {
+        lastError = `${model} returned unexpected JSON schema.`;
         continue;
       }
 
@@ -303,12 +346,15 @@ export async function extractWithGeminiCascade(
         isPrankOrSuspicious: isPrank || isInjection,
       };
     } catch (err: unknown) {
-      // Cascade to next model on timeout, rate-limit, or schema failure
+      lastError = `${model}: ${getErrorMessage(err)}`;
       console.warn(`[Krisis] Gemini model ${model} failed:`, getErrorMessage(err));
     }
   }
 
-  return extractDeterministic(sanitizedMaskedText);
+  return {
+    ...extractDeterministic(sanitizedMaskedText),
+    fallbackReason: lastError,
+  };
 }
 
 /**
@@ -332,10 +378,15 @@ export async function extractBatchWithGeminiCascade(
   }
 
   if (!apiKey || apiKey === "your_gemini_api_key_here") {
-    return sanitizedMaskedMessages.map((msg) => extractDeterministic(msg));
+    return sanitizedMaskedMessages.map((msg) => ({
+      ...extractDeterministic(msg),
+      fallbackReason:
+        "GEMINI_API_KEY is not configured in .env.local or Vercel Environment Variables.",
+    }));
   }
 
   const prompt = buildBulkExtractorPrompt(sanitizedMaskedMessages);
+  let lastError = "All Gemini bulk models failed.";
 
   for (const model of GEMINI_MODEL_CASCADE) {
     try {
@@ -343,23 +394,20 @@ export async function extractBatchWithGeminiCascade(
         apiKey
       )}`;
 
-      const payload = await fetchJsonWithTimeout<GeminiApiResponse>(
+      const payload = await callGeminiWithErrorDetail(
         endpoint,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: buildGeminiRequestBody(
-            model,
-            BULK_EXTRACTOR_SYSTEM_PROMPT,
-            prompt,
-            GEMINI_BULK_EXTRACTION_RESPONSE_SCHEMA
-          ),
-        },
+        buildGeminiRequestBody(
+          model,
+          BULK_EXTRACTOR_SYSTEM_PROMPT,
+          prompt,
+          GEMINI_BULK_EXTRACTION_RESPONSE_SCHEMA
+        ),
         15_000
       );
 
       const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) {
+        lastError = `${model} returned empty bulk content.`;
         continue;
       }
 
@@ -369,6 +417,7 @@ export async function extractBatchWithGeminiCascade(
         !validated.success ||
         validated.data.length !== sanitizedMaskedMessages.length
       ) {
+        lastError = `${model} bulk output length or schema mismatch.`;
         continue;
       }
 
@@ -384,9 +433,13 @@ export async function extractBatchWithGeminiCascade(
         };
       });
     } catch (err: unknown) {
+      lastError = `${model}: ${getErrorMessage(err)}`;
       console.warn(`[Krisis] Gemini bulk model ${model} failed:`, getErrorMessage(err));
     }
   }
 
-  return sanitizedMaskedMessages.map((msg) => extractDeterministic(msg));
+  return sanitizedMaskedMessages.map((msg) => ({
+    ...extractDeterministic(msg),
+    fallbackReason: lastError,
+  }));
 }

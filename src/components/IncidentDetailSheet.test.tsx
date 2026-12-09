@@ -93,4 +93,24 @@ describe("IncidentDetailSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   });
+
+  it("renders raw XSS payloads like <img src=x onerror=alert(1)> safely as literal text", () => {
+    render(
+      <IncidentDetailSheet
+        card={{
+          ...sampleCard,
+          maskedMessage: "<img src=x onerror=alert(1)> help",
+        }}
+        locale="en"
+        onConfirm={vi.fn()}
+        onEdit={vi.fn()}
+        onReject={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/<img src=x onerror=alert\(1\)> help/i)
+    ).toBeInTheDocument();
+  });
 });

@@ -18,13 +18,14 @@ describe("CommandHeader", () => {
         showTrustPanel={false}
         onToggleTrustPanel={onToggleTrustPanel}
         fallbackNotice={true}
+        fallbackReason="GEMINI_API_KEY not set"
         onOpenSettings={onOpenSettings}
         showSettings={false}
       />
     );
 
     expect(screen.getByRole("status")).toHaveTextContent(
-      /Rule-based fallback/i
+      /Rule-based fallback active \(GEMINI_API_KEY not set\)/i
     );
 
     fireEvent.click(screen.getByRole("button", { name: "हिन्दी" }));

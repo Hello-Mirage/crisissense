@@ -49,6 +49,7 @@ export default function HomePage() {
     setSimulationReport,
     errorMessage,
     fallbackNotice,
+    fallbackReason,
     showTrustPanel,
     toggleTrustPanel,
     evalMetrics,
@@ -101,6 +102,7 @@ export default function HomePage() {
         showTrustPanel={showTrustPanel}
         onToggleTrustPanel={toggleTrustPanel}
         fallbackNotice={fallbackNotice}
+        fallbackReason={fallbackReason}
         onOpenSettings={toggleSettings}
         showSettings={showSettings}
       />

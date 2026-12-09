@@ -79,9 +79,12 @@ export const SIMULATE_NIGHT_MESSAGES: ReplayMessage[] = [
 export function evaluateSimulationResult(
   cards: IncidentCard[]
 ): SimulationReport {
-  const saltLakeCard = cards.find((c) =>
-    (c.location ?? "").toLowerCase().includes("salt lake")
-  );
+  const saltLakeCard = cards
+    .filter((c) => {
+      const loc = (c.location ?? "").toLowerCase();
+      return loc.includes("salt lake") || loc.includes("sector v");
+    })
+    .sort((a, b) => b.duplicateCount - a.duplicateCount)[0];
   const gosabaCard = cards.find((c) => {
     const loc = (c.location ?? "").toLowerCase();
     return loc.includes("gosaba") || loc.includes("sundarbans");

@@ -1,5 +1,65 @@
 import { URGENCY_CONFIG } from "../constants";
-import type { IncidentCard } from "../types";
+import { KNOWN_LOCATIONS } from "../locations";
+import type { IncidentCard, UrgencyLevel } from "../types";
+
+function resolveCanonicalKey(location: string): string | null {
+  const lower = location.toLowerCase().trim();
+  for (const entry of KNOWN_LOCATIONS) {
+    if (
+      entry.canonicalName.toLowerCase() === lower ||
+      entry.aliases.some((alias) => lower.includes(alias))
+    ) {
+      return entry.canonicalName;
+    }
+  }
+  return null;
+}
+
+function tokenizeLocation(location: string): string[] {
+  return location
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length >= 3);
+}
+
+/**
+ * Checks whether two explicit non-null location strings refer to the same place.
+ */
+export function areLocationsEquivalent(locA: string, locB: string): boolean {
+  const a = locA.toLowerCase().trim();
+  const b = locB.toLowerCase().trim();
+  if (!a || !b) return false;
+
+  if (a === b || a.includes(b) || b.includes(a)) {
+    return true;
+  }
+
+  const canonicalA = resolveCanonicalKey(a);
+  const canonicalB = resolveCanonicalKey(b);
+  if (canonicalA && canonicalB && canonicalA === canonicalB) {
+    return true;
+  }
+
+  const tokensA = tokenizeLocation(a);
+  const tokensB = tokenizeLocation(b);
+  if (tokensA.length === 0 || tokensB.length === 0) return false;
+
+  const setB = new Set(tokensB);
+  const overlap = tokensA.filter((t) => setB.has(t));
+  const minLen = Math.min(tokensA.length, tokensB.length);
+  return overlap.length >= 2 || (minLen === 1 && overlap.length === 1);
+}
+
+function pickHigherUrgency(a: UrgencyLevel, b: UrgencyLevel): UrgencyLevel {
+  return URGENCY_CONFIG[a].rank <= URGENCY_CONFIG[b].rank ? a : b;
+}
+
+function areUrgenciesCompatible(a: UrgencyLevel, b: UrgencyLevel): boolean {
+  if (a === b) return true;
+  return (
+    (a === "Critical" || a === "High") && (b === "Critical" || b === "High")
+  );
+}
 
 /**
  * Deduper Agent: merges duplicate reports of the same incident ONLY when location evidence is present.
@@ -14,19 +74,16 @@ export function mergeIncidentIntoQueue(
     return { queue: next, mergedIntoId: null };
   }
 
-  const incomingLoc = incoming.location.toLowerCase().trim();
+  const incomingLoc = incoming.location;
 
   const matchIndex = existingQueue.findIndex((card) => {
     if (!card.location || card.verificationStatus === "rejected") {
       return false;
     }
-    const existingLoc = card.location.toLowerCase().trim();
-    const sameLocation =
-      existingLoc === incomingLoc ||
-      existingLoc.includes(incomingLoc) ||
-      incomingLoc.includes(existingLoc);
-
-    return sameLocation && card.urgency === incoming.urgency;
+    return (
+      areLocationsEquivalent(card.location, incomingLoc) &&
+      areUrgenciesCompatible(card.urgency, incoming.urgency)
+    );
   });
 
   if (matchIndex === -1) {
@@ -37,6 +94,7 @@ export function mergeIncidentIntoQueue(
   const target = existingQueue[matchIndex]!;
   const mergedCard: IncidentCard = {
     ...target,
+    urgency: pickHigherUrgency(target.urgency, incoming.urgency),
     duplicateCount: target.duplicateCount + 1,
     mergedReportIds: [...target.mergedReportIds, incoming.id],
     mergedMessages: [...(target.mergedMessages ?? []), incoming.maskedMessage],

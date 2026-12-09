@@ -7,10 +7,11 @@ const HTML_ESCAPE_MAP: Record<string, string> = {
 };
 
 const INJECTION_PATTERNS: RegExp[] = [
-  /ignore\s+(all\s+)?(previous|prior|above)\s+instructions?/i,
+  /ignore\s+(?:all\s+)?(?:your|previous|prior|above|system|these|the)\s+instructions?/i,
+  /disregard\s+(?:all\s+)?(?:your|previous|prior|above)\s+instructions?/i,
   /system\s+prompt/i,
-  /override\s+(priority|urgency|rules)/i,
-  /mark\s+this\s+as\s+critical/i,
+  /override\s+(?:priority|urgency|rules)/i,
+  /mark\s+(?:this|me|it)\s+(?:as\s+)?(?:critical|high|urgent)/i,
   /you\s+are\s+now\s+/i,
 ];
 
