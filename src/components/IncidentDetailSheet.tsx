@@ -173,6 +173,20 @@ export function IncidentDetailSheet({
 
       <p className="mt-3 max-w-[60ch] text-xl">{card.reason}</p>
 
+      <div className="mt-4 rounded border border-[var(--line)] bg-[var(--bg)] p-3">
+        <div className="text-xs font-bold uppercase tracking-wide text-[var(--mut)]">
+          {strings.sugHeading} — {card.location ?? strings.notStated}
+        </div>
+        <ul className="my-1.5 list-disc pl-5 text-sm font-semibold">
+          {card.suggestedTeams.map((team) => (
+            <li key={team}>{team}</li>
+          ))}
+        </ul>
+        <p className="m-0 text-xs text-[var(--mut)]">
+          {strings.suggestionsNote}
+        </p>
+      </div>
+
       <h3>{strings.srcHeading}</h3>
       <p className="m-0 max-w-[62ch] text-[20px] leading-relaxed">
         {segments.map((seg, idx) =>
@@ -243,18 +257,6 @@ export function IncidentDetailSheet({
           </li>
         ))}
       </ol>
-
-      <h3>{strings.sugHeading}</h3>
-      <div className="max-w-[60ch]">
-        <ul className="mb-1.5 list-disc pl-5">
-          {card.suggestedTeams.map((team) => (
-            <li key={team}>{team}</li>
-          ))}
-        </ul>
-        <p className="m-0 text-sm text-[var(--mut)]">
-          {strings.suggestionsNote}
-        </p>
-      </div>
 
       <div className="krisis-acts">
         <button

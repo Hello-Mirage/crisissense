@@ -99,8 +99,11 @@ export function IncidentQueueList({
                           </span>
                         </span>
                         <span className="block truncate text-sm text-[var(--mut)]">
+                          {card.suggestedTeams[0]
+                            ? `Service: ${card.suggestedTeams[0]} · `
+                            : ""}
                           {card.duplicateCount > 1
-                            ? `${card.duplicateCount} reports merged. `
+                            ? `${card.duplicateCount} reports merged · `
                             : ""}
                           {card.reason}
                         </span>

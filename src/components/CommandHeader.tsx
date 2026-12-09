@@ -109,6 +109,52 @@ export function CommandHeader({
       <header className="krisis-top">
         <h1 className="krisis-brand">{strings.appTitle}</h1>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="krisis-seg" role="group" aria-label="Language">
+            {LOCALE_OPTIONS.map((opt) => (
+              <button
+                key={opt.code}
+                type="button"
+                lang={opt.code === "en" ? undefined : opt.code}
+                aria-pressed={locale === opt.code}
+                onClick={() => onLocaleChange(opt.code)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={onSimulateNight}
+            disabled={isSimulating}
+            className="krisis-btn"
+          >
+            {isSimulating ? "Simulating..." : strings.simulateNightLabel}
+          </button>
+
+          <button
+            type="button"
+            aria-expanded={showTrustPanel}
+            onClick={onToggleTrustPanel}
+            className="krisis-btn"
+          >
+            {strings.trustPanelLabel}
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={darkMode}
+            aria-label="Switch light or dark"
+            onClick={onToggleDarkMode}
+            className="krisis-btn"
+          >
+            ◐
+          </button>
+        </div>
+      </header>
+
+      <section aria-label={strings.intakeHeading} className="krisis-intake-bar">
         <form onSubmit={handleSubmit} className="cmd krisis-cmd">
           <textarea
             aria-label={strings.intakeHeading}
@@ -142,49 +188,7 @@ export function CommandHeader({
             {bulkMode ? strings.singleModeLabel : strings.bulkModeLabel}
           </button>
         </form>
-
-        <div className="krisis-seg" role="group" aria-label="Language">
-          {LOCALE_OPTIONS.map((opt) => (
-            <button
-              key={opt.code}
-              type="button"
-              lang={opt.code === "en" ? undefined : opt.code}
-              aria-pressed={locale === opt.code}
-              onClick={() => onLocaleChange(opt.code)}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={onSimulateNight}
-          disabled={isSimulating}
-          className="krisis-btn"
-        >
-          {isSimulating ? "Simulating..." : strings.simulateNightLabel}
-        </button>
-
-        <button
-          type="button"
-          aria-expanded={showTrustPanel}
-          onClick={onToggleTrustPanel}
-          className="krisis-btn"
-        >
-          {strings.trustPanelLabel}
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={darkMode}
-          aria-label="Switch light or dark"
-          onClick={onToggleDarkMode}
-          className="krisis-btn"
-        >
-          ◐
-        </button>
-      </header>
+      </section>
 
       {bannerText && (
         <p className="krisis-banner" role="status">

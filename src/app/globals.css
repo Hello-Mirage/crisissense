@@ -95,8 +95,15 @@ h1, h2, h3, .cond {
   flex-wrap: wrap;
   gap: 10px 14px;
   align-items: center;
+  justify-content: space-between;
   padding: 12px clamp(12px, 2vw, 28px);
   border-bottom: 2px solid var(--ink);
+}
+
+.krisis-intake-bar {
+  padding: 12px clamp(12px, 2vw, 28px);
+  background: var(--sheet);
+  border-bottom: 1px solid var(--line);
 }
 
 .krisis-brand {
@@ -108,7 +115,8 @@ h1, h2, h3, .cond {
 }
 
 .krisis-cmd {
-  flex: 1 1 360px;
+  max-width: 860px;
+  margin: 0 auto;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -468,15 +476,12 @@ h1, h2, h3, .cond {
 }
 
 .krisis-acts {
-  position: sticky;
-  bottom: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
   margin: 24px 0 0;
-  padding: 12px 0;
-  background: var(--sheet);
+  padding: 14px 0 0;
   border-top: 2px solid var(--vio);
 }
 

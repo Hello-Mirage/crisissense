@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { auditExtractedReport } from "./auditor";
 import { mergeIncidentIntoQueue } from "./deduper";
-import { extractDeterministic, extractWithGeminiCascade } from "./extractor";
+import {
+  extractBatchWithGeminiCascade,
+  extractDeterministic,
+  extractWithGeminiCascade,
+} from "./extractor";
 import { runTriageBatch, runTriageForMessage } from "./orchestrator";
 import { planSuggestedTeams } from "./planner";
 import { prioritizeReport } from "./prioritizer";
@@ -186,5 +190,68 @@ describe("multi-agent triage pipeline", () => {
     const noMerge = mergeIncidentIntoQueue([baseCard], { ...baseCard, id: "c2" });
     expect(noMerge.mergedIntoId).toBeNull();
     expect(noMerge.queue).toHaveLength(2);
+  });
+
+  it("extracts bulk messages in a single Gemini call with systemInstruction and falls back on error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      {
+                        language: "Hindi (Romanized) / English",
+                        location: "Salt Lake Sector V, Kolkata",
+                        peopleCount: 5,
+                        injuries: null,
+                        resourcesNeeded: ["Rescue Boat"],
+                        urgency: "Critical",
+                        confidence: 0.92,
+                        reason: "5 people trapped on roof.",
+                      },
+                      {
+                        language: "English",
+                        location: null,
+                        peopleCount: null,
+                        injuries: null,
+                        resourcesNeeded: [],
+                        urgency: "High",
+                        confidence: 0.45,
+                        reason: "No location stated.",
+                      },
+                    ]),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      })
+    );
+
+    const bulkResults = await extractBatchWithGeminiCascade(
+      ["Salt Lake Sector V 5 log", "Help water rising"],
+      "fake-test-key"
+    );
+    expect(bulkResults).toHaveLength(2);
+    expect(bulkResults[0]?.source).toBe("gemini");
+    expect(bulkResults[1]?.extracted.location).toBeNull();
+
+    // Empty batch
+    expect(await extractBatchWithGeminiCascade([], "fake-test-key")).toEqual([]);
+
+    // Fallback when Gemini fails
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("429")));
+    const fallbackBatch = await extractBatchWithGeminiCascade(
+      ["Howrah injured", "Digha food needed"],
+      "fake-test-key"
+    );
+    expect(fallbackBatch).toHaveLength(2);
+    expect(fallbackBatch[0]?.source).toBe("fallback");
   });
 });

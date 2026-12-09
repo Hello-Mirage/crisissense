@@ -3,7 +3,11 @@ import { GEMINI_MODEL_CASCADE } from "../constants";
 import { fetchJsonWithTimeout, getErrorMessage } from "../http";
 import { findExplicitLocationInText } from "../locations";
 import {
+  buildBulkExtractorPrompt,
   buildExtractorPrompt,
+  BULK_EXTRACTOR_SYSTEM_PROMPT,
+  EXTRACTOR_SYSTEM_PROMPT,
+  GEMINI_BULK_EXTRACTION_RESPONSE_SCHEMA,
   GEMINI_EXTRACTION_RESPONSE_SCHEMA,
 } from "../prompts/v1/triagePrompts";
 import { detectPromptInjection } from "../security";
@@ -239,6 +243,9 @@ export async function extractWithGeminiCascade(
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: EXTRACTOR_SYSTEM_PROMPT }],
+            },
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             generationConfig: {
               temperature: 0.1,
@@ -274,4 +281,89 @@ export async function extractWithGeminiCascade(
   }
 
   return extractDeterministic(sanitizedMaskedText);
+}
+
+/**
+ * Extracts structured triage data for a batch of messages in a single Gemini call
+ * with proper systemInstruction, falling back to deterministic extraction on failure.
+ */
+export async function extractBatchWithGeminiCascade(
+  sanitizedMaskedMessages: string[],
+  apiKey: string | undefined = process.env.GEMINI_API_KEY
+): Promise<ExtractionResult[]> {
+  if (sanitizedMaskedMessages.length === 0) {
+    return [];
+  }
+
+  if (sanitizedMaskedMessages.length === 1) {
+    const single = await extractWithGeminiCascade(
+      sanitizedMaskedMessages[0]!,
+      apiKey
+    );
+    return [single];
+  }
+
+  if (!apiKey) {
+    return sanitizedMaskedMessages.map((msg) => extractDeterministic(msg));
+  }
+
+  const prompt = buildBulkExtractorPrompt(sanitizedMaskedMessages);
+
+  for (const model of GEMINI_MODEL_CASCADE) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`;
+
+      const payload = await fetchJsonWithTimeout<GeminiApiResponse>(
+        endpoint,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: BULK_EXTRACTOR_SYSTEM_PROMPT }],
+            },
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: "application/json",
+              responseSchema: GEMINI_BULK_EXTRACTION_RESPONSE_SCHEMA,
+            },
+          }),
+        },
+        10_000
+      );
+
+      const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        continue;
+      }
+
+      const parsedJson: unknown = JSON.parse(rawText);
+      const validated = z.array(ExtractedReportSchema).safeParse(parsedJson);
+      if (
+        !validated.success ||
+        validated.data.length !== sanitizedMaskedMessages.length
+      ) {
+        continue;
+      }
+
+      return validated.data.map((extracted, idx) => {
+        const msg = sanitizedMaskedMessages[idx]!;
+        const isPrank = PRANK_PATTERNS.some((p) => p.test(msg));
+        const isInjection = detectPromptInjection(msg);
+        return {
+          extracted,
+          source: "gemini",
+          modelUsed: model,
+          isPrankOrSuspicious: isPrank || isInjection,
+        };
+      });
+    } catch (err: unknown) {
+      void getErrorMessage(err);
+    }
+  }
+
+  return sanitizedMaskedMessages.map((msg) => extractDeterministic(msg));
 }

@@ -3,7 +3,11 @@ import { maskPii, sanitizeUntrustedText } from "../security";
 import type { EvidenceSpans, IncidentCard } from "../types";
 import { auditExtractedReport } from "./auditor";
 import { mergeIncidentIntoQueue } from "./deduper";
-import { extractWithGeminiCascade } from "./extractor";
+import {
+  extractBatchWithGeminiCascade,
+  extractWithGeminiCascade,
+  type ExtractionResult,
+} from "./extractor";
 import { planSuggestedTeams } from "./planner";
 import { prioritizeReport } from "./prioritizer";
 
@@ -95,22 +99,12 @@ function deriveEvidenceSpans(
   };
 }
 
-/**
- * Executes the full 5-agent pipeline (Extractor -> Prioritizer -> Planner -> Auditor) for a single message.
- */
-export async function runTriageForMessage(
-  rawMessage: string,
-  options: TriagePipelineOptions = {}
-): Promise<IncidentCard> {
-  const sanitized = sanitizeUntrustedText(rawMessage, MAX_MESSAGE_LENGTH);
-  const maskedMessage = maskPii(sanitized);
-
-  // 1. Extractor
-  const extraction = await extractWithGeminiCascade(
-    maskedMessage,
-    options.apiKey
-  );
-
+function finalizeIncidentCard(
+  sanitized: string,
+  maskedMessage: string,
+  extraction: ExtractionResult,
+  options: TriagePipelineOptions
+): IncidentCard {
   // 2. Prioritizer
   const prioritized = prioritizeReport(
     extraction.extracted,
@@ -164,15 +158,52 @@ export async function runTriageForMessage(
 }
 
 /**
- * Runs the pipeline across a batch of messages and applies the Deduper agent across the resulting queue.
+ * Executes the full 5-agent pipeline (Extractor -> Prioritizer -> Planner -> Auditor) for a single message.
+ */
+export async function runTriageForMessage(
+  rawMessage: string,
+  options: TriagePipelineOptions = {}
+): Promise<IncidentCard> {
+  const sanitized = sanitizeUntrustedText(rawMessage, MAX_MESSAGE_LENGTH);
+  const maskedMessage = maskPii(sanitized);
+
+  // 1. Extractor
+  const extraction = await extractWithGeminiCascade(
+    maskedMessage,
+    options.apiKey
+  );
+
+  return finalizeIncidentCard(sanitized, maskedMessage, extraction, options);
+}
+
+/**
+ * Runs the pipeline across a batch of messages in a single bulk Gemini call and applies the Deduper agent.
  */
 export async function runTriageBatch(
   messages: string[],
   existingQueue: IncidentCard[] = [],
   options: TriagePipelineOptions = {}
 ): Promise<{ queue: IncidentCard[]; processedCount: number; mergedCount: number }> {
-  const cards = await Promise.all(
-    messages.map((msg) => runTriageForMessage(msg, options))
+  const prepared = messages.map((raw) => {
+    const sanitized = sanitizeUntrustedText(raw, MAX_MESSAGE_LENGTH);
+    return {
+      sanitized,
+      maskedMessage: maskPii(sanitized),
+    };
+  });
+
+  const extractions = await extractBatchWithGeminiCascade(
+    prepared.map((p) => p.maskedMessage),
+    options.apiKey
+  );
+
+  const cards = extractions.map((extraction, idx) =>
+    finalizeIncidentCard(
+      prepared[idx]!.sanitized,
+      prepared[idx]!.maskedMessage,
+      extraction,
+      options
+    )
   );
 
   let queue = [...existingQueue];

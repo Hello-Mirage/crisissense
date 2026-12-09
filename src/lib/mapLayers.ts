@@ -29,6 +29,9 @@ export function renderVerifiedIncidentMarkers(
     const safeLocation = escapeHtml(card.location ?? "Verified Location");
     const safeReason = escapeHtml(card.reason);
     const safeUrgency = escapeHtml(card.urgency);
+    const safeService = escapeHtml(
+      card.suggestedTeams[0] ?? "Field Assessment Team"
+    );
 
     const marker = L.circleMarker([card.coordinates.lat, card.coordinates.lng], {
       radius: card.urgency === "Critical" ? 11 : 8,
@@ -41,6 +44,7 @@ export function renderVerifiedIncidentMarkers(
     marker.bindPopup(
       `<div style="min-width:180px">
         <strong>${safeUrgency}</strong> — ${safeLocation}<br/>
+        <small><strong>Service:</strong> ${safeService}</small><br/>
         <small>${safeReason}</small><br/>
         <small>Reports merged: ${card.duplicateCount}</small>
       </div>`
