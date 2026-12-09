@@ -2,6 +2,7 @@
   "name": "krisis",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.16.1",
   "description": "Krisis: AI Emergency Triage Command Center for multilingual disaster response",
   "scripts": {
     "dev": "next dev",
