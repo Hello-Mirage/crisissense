@@ -6,7 +6,11 @@ import type { TrustEvalMetrics } from "@/lib/evalDataset";
 import { fetchJsonWithTimeout, getErrorMessage } from "@/lib/http";
 import { resolveVerifiedCoordinates } from "@/lib/locations";
 import { mergeIncidentIntoQueue, sortQueueByPriority } from "@/lib/pipeline/deduper";
-import { SIMULATE_NIGHT_MESSAGES } from "@/lib/simulateNight";
+import {
+  evaluateSimulationResult,
+  SIMULATE_NIGHT_MESSAGES,
+  type SimulationReport,
+} from "@/lib/simulateNight";
 import type { IncidentCard, SupportedLocale, UrgencyLevel } from "@/lib/types";
 
 interface TriageApiResponse {
@@ -21,8 +25,11 @@ export function useTriageDashboard() {
   const [queue, setQueue] = useState<IncidentCard[]>([]);
   const [activeTab, setActiveTab] = useState<QueueTab>("ranked");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [intakeText, setIntakeText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [simulationReport, setSimulationReport] =
+    useState<SimulationReport | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fallbackNotice, setFallbackNotice] = useState(false);
   const [showTrustPanel, setShowTrustPanel] = useState(false);
@@ -108,10 +115,13 @@ export function useTriageDashboard() {
   }, []);
 
   const runSimulateNight = useCallback(async () => {
+    const replayTexts = SIMULATE_NIGHT_MESSAGES.map((item) => item.text);
+    // Paste the realistic test messages straight into the citizen intake box
+    setIntakeText(replayTexts.join("\n"));
     setIsSimulating(true);
+    setSimulationReport(null);
     setErrorMessage(null);
     try {
-      const replayTexts = SIMULATE_NIGHT_MESSAGES.map((item) => item.text);
       const result = await fetchJsonWithTimeout<TriageApiResponse>(
         "/api/triage",
         {
@@ -122,6 +132,7 @@ export function useTriageDashboard() {
       );
 
       setFallbackNotice(result.queue.some((c) => c.source === "fallback"));
+      setSimulationReport(evaluateSimulationResult(result.queue));
 
       setQueue((prev) => {
         let nextQueue = [...prev];
@@ -130,6 +141,7 @@ export function useTriageDashboard() {
         }
         return nextQueue;
       });
+      setIntakeText("");
     } catch (err: unknown) {
       setErrorMessage(getErrorMessage(err));
     } finally {
@@ -165,10 +177,10 @@ export function useTriageDashboard() {
       prev.map((card) =>
         card.id === id
           ? {
-              ...card,
-              verificationStatus: "confirmed",
-              coordinates: resolveVerifiedCoordinates(card.location),
-            }
+            ...card,
+            verificationStatus: "confirmed",
+            coordinates: resolveVerifiedCoordinates(card.location),
+          }
           : card
       )
     );
@@ -180,12 +192,12 @@ export function useTriageDashboard() {
         prev.map((card) =>
           card.id === id
             ? {
-                ...card,
-                location: updates.location,
-                urgency: updates.urgency,
-                verificationStatus: "edited",
-                coordinates: resolveVerifiedCoordinates(updates.location),
-              }
+              ...card,
+              location: updates.location,
+              urgency: updates.urgency,
+              verificationStatus: "edited",
+              coordinates: resolveVerifiedCoordinates(updates.location),
+            }
             : card
         )
       );
@@ -198,10 +210,10 @@ export function useTriageDashboard() {
       prev.map((card) =>
         card.id === id
           ? {
-              ...card,
-              verificationStatus: "rejected",
-              coordinates: null,
-            }
+            ...card,
+            verificationStatus: "rejected",
+            coordinates: null,
+          }
           : card
       )
     );
@@ -248,8 +260,12 @@ export function useTriageDashboard() {
     verifyCards,
     selectedCard,
     setSelectedId,
+    intakeText,
+    setIntakeText,
     isSubmitting,
     isSimulating,
+    simulationReport,
+    setSimulationReport,
     errorMessage,
     fallbackNotice,
     showTrustPanel,

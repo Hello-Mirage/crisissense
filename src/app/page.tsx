@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { CommandHeader } from "@/components/CommandHeader";
 import { IncidentDetailSheet } from "@/components/IncidentDetailSheet";
 import { IncidentQueueList } from "@/components/IncidentQueueList";
+import { SimulationReportBar } from "@/components/SimulationReportBar";
 import { TrustPanel } from "@/components/TrustPanel";
 import { useTriageDashboard } from "@/hooks/useTriageDashboard";
 
@@ -32,8 +33,12 @@ export default function HomePage() {
     verifyCards,
     selectedCard,
     setSelectedId,
+    intakeText,
+    setIntakeText,
     isSubmitting,
     isSimulating,
+    simulationReport,
+    setSimulationReport,
     errorMessage,
     fallbackNotice,
     showTrustPanel,
@@ -62,7 +67,16 @@ export default function HomePage() {
         showTrustPanel={showTrustPanel}
         onToggleTrustPanel={toggleTrustPanel}
         fallbackNotice={fallbackNotice}
+        inputText={intakeText}
+        onInputTextChange={setIntakeText}
       />
+
+      {simulationReport && (
+        <SimulationReportBar
+          report={simulationReport}
+          onDismiss={() => setSimulationReport(null)}
+        />
+      )}
 
       {errorMessage && (
         <div role="alert" className="krisis-error-banner">

@@ -16,6 +16,8 @@ interface CommandHeaderProps {
   showTrustPanel: boolean;
   onToggleTrustPanel: () => void;
   fallbackNotice: boolean;
+  inputText?: string;
+  onInputTextChange?: (value: string) => void;
 }
 
 interface SpeechRecognitionInstance {
@@ -46,10 +48,22 @@ export function CommandHeader({
   showTrustPanel,
   onToggleTrustPanel,
   fallbackNotice,
+  inputText,
+  onInputTextChange,
 }: CommandHeaderProps) {
   const strings = LOCALE_STRINGS[locale];
-  const [text, setText] = useState("");
+  const [localText, setLocalText] = useState("");
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+
+  const text = inputText !== undefined ? inputText : localText;
+  const setText = (next: string | ((prev: string) => string)) => {
+    const resolved = typeof next === "function" ? next(text) : next;
+    if (onInputTextChange) {
+      onInputTextChange(resolved);
+    } else {
+      setLocalText(resolved);
+    }
+  };
 
   const detectedLines = text
     .split(/\r?\n/)

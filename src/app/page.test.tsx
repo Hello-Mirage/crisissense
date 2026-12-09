@@ -105,6 +105,13 @@ describe("HomePage integration", () => {
       ).toBeGreaterThan(0);
     });
 
+    // AI Simulation Check bar appears and can be dismissed
+    expect(screen.getByText(/AI Simulation Check:/i)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Dismiss simulation check/i })
+    );
+    expect(screen.queryByText(/AI Simulation Check:/i)).not.toBeInTheDocument();
+
     // Keyboard shortcut c confirms selected card
     fireEvent.keyDown(window, { key: "c" });
     expect(screen.getByText("Confirmed by operator")).toBeInTheDocument();
