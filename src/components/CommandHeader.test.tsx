@@ -38,9 +38,8 @@ describe("CommandHeader", () => {
       expect(onSubmitMessages).toHaveBeenCalledWith(["Flood at Howrah"]);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Bulk" }));
     fireEvent.change(textarea, { target: { value: "Line 1\nLine 2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+    fireEvent.click(screen.getByRole("button", { name: "Analyze (2)" }));
 
     await waitFor(() => {
       expect(onSubmitMessages).toHaveBeenCalledWith(["Line 1", "Line 2"]);

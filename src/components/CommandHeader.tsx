@@ -49,15 +49,18 @@ export function CommandHeader({
 }: CommandHeaderProps) {
   const strings = LOCALE_STRINGS[locale];
   const [text, setText] = useState("");
-  const [bulkMode, setBulkMode] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+
+  const detectedLines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  const isBulkDetected = detectedLines.length > 1;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const lines = bulkMode
-      ? text.split(/\r?\n/).filter((line) => line.trim().length > 0)
-      : [text];
-    await onSubmitMessages(lines);
+    if (detectedLines.length === 0) return;
+    await onSubmitMessages(detectedLines);
     setText("");
   };
 
@@ -158,19 +161,21 @@ export function CommandHeader({
         <form onSubmit={handleSubmit} className="cmd krisis-cmd">
           <textarea
             aria-label={strings.intakeHeading}
-            rows={bulkMode ? 3 : 1}
+            rows={isBulkDetected ? 4 : 2}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={
-              bulkMode ? strings.bulkPlaceholder : strings.intakePlaceholder
-            }
+            placeholder={`${strings.intakePlaceholder} (paste multiple lines for bulk)`}
           />
           <button
             type="submit"
-            disabled={isSubmitting || text.trim().length === 0}
+            disabled={isSubmitting || detectedLines.length === 0}
             className="krisis-btn krisis-btn-go"
           >
-            {isSubmitting ? "..." : strings.submitLabel}
+            {isSubmitting
+              ? "..."
+              : isBulkDetected
+              ? `${strings.submitLabel} (${detectedLines.length})`
+              : strings.submitLabel}
           </button>
           <button
             type="button"
@@ -178,14 +183,6 @@ export function CommandHeader({
             className="krisis-btn"
           >
             {strings.voiceLabel}
-          </button>
-          <button
-            type="button"
-            aria-pressed={bulkMode}
-            onClick={() => setBulkMode((prev) => !prev)}
-            className="krisis-btn"
-          >
-            {bulkMode ? strings.singleModeLabel : strings.bulkModeLabel}
           </button>
         </form>
       </section>
