@@ -12,12 +12,17 @@ interface VerifiedMapProps {
   incidents: IncidentCard[];
 }
 
+/**
+ * Interactive Leaflet map that plots only verified incidents with explicit coordinates.
+ */
 export function VerifiedMap({ locale, incidents }: VerifiedMapProps) {
   const strings = LOCALE_STRINGS[locale];
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletTypes.Map | null>(null);
   const layerGroupRef = useRef<LeafletTypes.LayerGroup | null>(null);
   const leafletRef = useRef<typeof LeafletTypes | null>(null);
+  const incidentsRef = useRef<IncidentCard[]>(incidents);
+  incidentsRef.current = incidents;
   const [plottedCount, setPlottedCount] = useState(0);
 
   const activeCount = incidents.filter(
@@ -42,7 +47,11 @@ export function VerifiedMap({ locale, incidents }: VerifiedMapProps) {
       mapRef.current = map;
       layerGroupRef.current = group;
 
-      const count = renderVerifiedIncidentMarkers(L, group, incidents);
+      const count = renderVerifiedIncidentMarkers(
+        L,
+        group,
+        incidentsRef.current
+      );
       setPlottedCount(count);
     }
 
@@ -56,7 +65,6 @@ export function VerifiedMap({ locale, incidents }: VerifiedMapProps) {
         layerGroupRef.current = null;
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

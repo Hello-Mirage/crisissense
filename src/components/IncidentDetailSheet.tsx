@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { LOCALE_STRINGS } from "@/lib/constants";
 import { formatUtcTime } from "@/lib/format";
 import { splitEvidenceHighlights } from "@/lib/highlight";
 import type { ChannelDispatchResult } from "@/lib/integrations";
 import type { IncidentCard, SupportedLocale, UrgencyLevel } from "@/lib/types";
+import { OperatorActionsRail } from "./OperatorActionsRail";
 
 interface IncidentDetailSheetProps {
   card: IncidentCard | null;
@@ -24,6 +24,9 @@ interface IncidentDetailSheetProps {
   isAlerting?: boolean;
 }
 
+/**
+ * Displays extracted incident details, source evidence highlights, 5-agent audit steps, and operator actions.
+ */
 export function IncidentDetailSheet({
   card,
   locale,
@@ -35,17 +38,6 @@ export function IncidentDetailSheet({
   isAlerting = false,
 }: IncidentDetailSheetProps) {
   const strings = LOCALE_STRINGS[locale];
-  const [isEditing, setIsEditing] = useState(false);
-  const [editLocation, setEditLocation] = useState("");
-  const [editUrgency, setEditUrgency] = useState<UrgencyLevel>("High");
-
-  useEffect(() => {
-    setIsEditing(false);
-    if (card) {
-      setEditLocation(card.location ?? "");
-      setEditUrgency(card.urgency);
-    }
-  }, [card]);
 
   if (!card) {
     return (
@@ -73,7 +65,7 @@ export function IncidentDetailSheet({
     card.resourcesNeeded.length > 0 ? "res" : null,
   ].filter((v) => !v).length;
 
-  const fieldRows: Array<{ label: string; value: string | null; evidence: string | null }> = [
+  const fieldRows = [
     {
       label: "Location",
       value: card.location,
@@ -148,15 +140,6 @@ export function IncidentDetailSheet({
           : "Every extracted value grounded in message",
       },
     ];
-
-  const handleSave = () => {
-    const trimmed = editLocation.trim();
-    onEdit(card.id, {
-      location: trimmed.length > 0 ? trimmed : null,
-      urgency: editUrgency,
-    });
-    setIsEditing(false);
-  };
 
   return (
     <article
@@ -257,11 +240,10 @@ export function IncidentDetailSheet({
               >
                 <b className="mr-2">{step.agent}</b>
                 <span
-                  className={`text-sm ${
-                    step.state === "hold"
+                  className={`text-sm ${step.state === "hold"
                       ? "font-bold text-[var(--vio)]"
                       : "text-[var(--mut)]"
-                  }`}
+                    }`}
                 >
                   {step.stateLabel}
                 </span>
@@ -271,126 +253,16 @@ export function IncidentDetailSheet({
           </ol>
         </div>
 
-        <aside
-          aria-label="Operator actions"
-          className="krisis-actions-rail"
-        >
-          <div className="text-xs font-bold uppercase tracking-wide text-[var(--mut)]">
-            Operator Actions
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (card.location) {
-                onConfirm(card.id);
-              } else {
-                setIsEditing(true);
-              }
-            }}
-            className="krisis-btn krisis-btn-go w-full justify-between"
-          >
-            <span>{strings.confirmLabel}</span>
-            <kbd className="krisis-kbd">c</kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsEditing((prev) => !prev)}
-            className="krisis-btn w-full justify-between"
-          >
-            <span>{strings.editLabel}</span>
-            <kbd className="krisis-kbd">e</kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onReject(card.id)}
-            className="krisis-btn krisis-btn-bad w-full justify-between"
-          >
-            <span>{strings.rejectLabel}</span>
-            <kbd className="krisis-kbd">r</kbd>
-          </button>
-
-          {isEditing && (
-            <div className="flex flex-col gap-2 border-t border-[var(--line)] pt-2">
-              <input
-                type="text"
-                aria-label="Confirmed location"
-                placeholder="Confirmed location"
-                value={editLocation}
-                onChange={(e) => setEditLocation(e.target.value)}
-              />
-              <select
-                aria-label="Urgency"
-                value={editUrgency}
-                onChange={(e) => setEditUrgency(e.target.value as UrgencyLevel)}
-              >
-                <option value="Critical">Critical</option>
-                <option value="High">High</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
-              </select>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  className="krisis-btn krisis-btn-go flex-1"
-                >
-                  Save
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="krisis-btn flex-1"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-
-          {onSendAlert && (
-            <div className="flex flex-col gap-2 border-t border-[var(--line)] pt-2">
-              <div className="text-xs font-bold uppercase tracking-wide text-[var(--mut)]">
-                Coordinator Alerts
-              </div>
-              <button
-                type="button"
-                disabled={isAlerting || isVerify || !card.location}
-                onClick={() => onSendAlert(card, "telegram")}
-                className="krisis-btn w-full"
-              >
-                {isAlerting ? "Sending..." : "Telegram Alert"}
-              </button>
-              <button
-                type="button"
-                disabled={isAlerting || isVerify || !card.location}
-                onClick={() => onSendAlert(card, "whatsapp")}
-                className="krisis-btn w-full"
-              >
-                {isAlerting ? "Sending..." : "WhatsApp Alert"}
-              </button>
-            </div>
-          )}
-
-          {alertResults.length > 0 && (
-            <div
-              role="status"
-              className="space-y-2 rounded border border-[var(--ml)] bg-[var(--mark)] p-2.5 text-xs"
-            >
-              {alertResults.map((res) => (
-                <div key={res.channel}>
-                  <strong className="uppercase">{res.channel}:</strong>{" "}
-                  {res.detail}
-                  <pre className="mt-1 whitespace-pre-wrap">
-                    {res.previewText}
-                  </pre>
-                </div>
-              ))}
-            </div>
-          )}
-        </aside>
+        <OperatorActionsRail
+          card={card}
+          locale={locale}
+          onConfirm={onConfirm}
+          onEdit={onEdit}
+          onReject={onReject}
+          onSendAlert={onSendAlert}
+          alertResults={alertResults}
+          isAlerting={isAlerting}
+        />
       </div>
     </article>
   );

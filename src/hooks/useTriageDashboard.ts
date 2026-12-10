@@ -3,10 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { TrustEvalMetrics } from "@/lib/evalDataset";
 import { fetchJsonWithTimeout, getErrorMessage } from "@/lib/http";
-import type {
-  ChannelDispatchResult,
-  IntegrationConfigInput,
-} from "@/lib/integrations";
 import { resolveVerifiedCoordinates } from "@/lib/locations";
 import {
   mergeIncidentIntoQueue,
@@ -19,6 +15,8 @@ import {
   type SimulationReport,
 } from "@/lib/simulateNight";
 import type { IncidentCard, SupportedLocale, UrgencyLevel } from "@/lib/types";
+import { useCoordinatorIntegrations } from "./useCoordinatorIntegrations";
+import { useQueueShortcuts } from "./useQueueShortcuts";
 
 export type WorkspaceTab = "intake" | "ranked" | "verify" | "map";
 
@@ -29,15 +27,9 @@ interface TriageApiResponse {
   fallbackReason?: string;
 }
 
-interface ServerIntegrationStatus {
-  telegramEnvConfigured: boolean;
-  whatsappEnvConfigured: boolean;
-}
-
-interface IntegrationTestApiResponse {
-  results: ChannelDispatchResult[];
-}
-
+/**
+ * Orchestrates dashboard state, AI triage, simulation verification, and operator actions.
+ */
 export function useTriageDashboard() {
   const [locale, setLocale] = useState<SupportedLocale>("en");
   const [darkMode, setDarkMode] = useState(false);
@@ -56,20 +48,7 @@ export function useTriageDashboard() {
   const [evalMetrics, setEvalMetrics] = useState<TrustEvalMetrics | null>(null);
   const [isEvaluating, setIsEvaluating] = useState(false);
 
-  // Settings & WhatsApp / Telegram integration state (kept in memory only)
-  const [showSettings, setShowSettings] = useState(false);
-  const [integrationConfig, setIntegrationConfig] =
-    useState<IntegrationConfigInput>({});
-  const [serverIntegrationStatus, setServerIntegrationStatus] =
-    useState<ServerIntegrationStatus | null>(null);
-  const [integrationTestResults, setIntegrationTestResults] = useState<
-    ChannelDispatchResult[]
-  >([]);
-  const [isTestingIntegration, setIsTestingIntegration] = useState(false);
-  const [alertResultsByIncident, setAlertResultsByIncident] = useState<
-    Record<string, ChannelDispatchResult[]>
-  >({});
-  const [isAlertingId, setIsAlertingId] = useState<string | null>(null);
+  const integrations = useCoordinatorIntegrations(setErrorMessage);
 
   useEffect(() => {
     document.documentElement.setAttribute(
@@ -149,8 +128,8 @@ export function useTriageDashboard() {
           hasRanked
             ? "ranked"
             : first.verificationStatus === "needs_verification"
-            ? "verify"
-            : "ranked"
+              ? "verify"
+              : "ranked"
         );
       }
     },
@@ -196,7 +175,6 @@ export function useTriageDashboard() {
 
   const runSimulateNight = useCallback(async () => {
     const replayTexts = SIMULATE_NIGHT_MESSAGES.map((item) => item.text);
-    // Paste into the box, run analysis automatically, and shift to the Ranked queue tab
     setIntakeText(replayTexts.join("\n"));
     setPendingSimulationCheck(true);
     setSimulationReport(null);
@@ -231,105 +209,15 @@ export function useTriageDashboard() {
     });
   }, [evalMetrics, runTrustEval]);
 
-  const toggleSettings = useCallback(() => {
-    setShowSettings((prev) => {
-      const next = !prev;
-      if (next && !serverIntegrationStatus) {
-        void fetchJsonWithTimeout<ServerIntegrationStatus>(
-          "/api/integrations",
-          {},
-          10_000
-        )
-          .then(setServerIntegrationStatus)
-          .catch(() => {
-            // ignore offline error
-          });
-      }
-      return next;
-    });
-  }, [serverIntegrationStatus]);
-
-  const testIntegrations = useCallback(
-    async (channel: "telegram" | "whatsapp" | "both") => {
-      setIsTestingIntegration(true);
-      try {
-        const res = await fetchJsonWithTimeout<IntegrationTestApiResponse>(
-          "/api/integrations",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "test",
-              channel,
-              config: integrationConfig,
-            }),
-          },
-          15_000
-        );
-        setIntegrationTestResults(res.results);
-      } catch (err: unknown) {
-        setErrorMessage(getErrorMessage(err));
-      } finally {
-        setIsTestingIntegration(false);
-      }
-    },
-    [integrationConfig]
-  );
-
-  const sendCoordinatorAlert = useCallback(
-    async (card: IncidentCard, channel: "telegram" | "whatsapp" | "both") => {
-      if (!card.location || card.verificationStatus === "needs_verification") {
-        setErrorMessage("Confirm a verified location before alerting coordinators.");
-        return;
-      }
-
-      setIsAlertingId(card.id);
-      setErrorMessage(null);
-      try {
-        const res = await fetchJsonWithTimeout<IntegrationTestApiResponse>(
-          "/api/integrations",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "alert",
-              channel,
-              config: integrationConfig,
-              incident: {
-                incidentId: card.id,
-                urgency: card.urgency,
-                location: card.location,
-                peopleCount: card.peopleCount,
-                reason: card.reason,
-                suggestedTeams: card.suggestedTeams,
-                maskedMessage: card.maskedMessage,
-              },
-            }),
-          },
-          15_000
-        );
-        setAlertResultsByIncident((prev) => ({
-          ...prev,
-          [card.id]: res.results,
-        }));
-      } catch (err: unknown) {
-        setErrorMessage(getErrorMessage(err));
-      } finally {
-        setIsAlertingId(null);
-      }
-    },
-    [integrationConfig]
-  );
-
   const confirmIncident = useCallback((id: string) => {
     setQueue((prev) =>
       prev.map((card) =>
         card.id === id
           ? {
-              ...card,
-              verificationStatus: "confirmed",
-              coordinates: resolveVerifiedCoordinates(card.location),
-            }
+            ...card,
+            verificationStatus: "confirmed",
+            coordinates: resolveVerifiedCoordinates(card.location),
+          }
           : card
       )
     );
@@ -341,12 +229,12 @@ export function useTriageDashboard() {
         prev.map((card) =>
           card.id === id
             ? {
-                ...card,
-                location: updates.location,
-                urgency: updates.urgency,
-                verificationStatus: "edited",
-                coordinates: resolveVerifiedCoordinates(updates.location),
-              }
+              ...card,
+              location: updates.location,
+              urgency: updates.urgency,
+              verificationStatus: "edited",
+              coordinates: resolveVerifiedCoordinates(updates.location),
+            }
             : card
         )
       );
@@ -359,53 +247,25 @@ export function useTriageDashboard() {
       prev.map((card) =>
         card.id === id
           ? {
-              ...card,
-              verificationStatus: "rejected",
-              coordinates: null,
-            }
+            ...card,
+            verificationStatus: "rejected",
+            coordinates: null,
+          }
           : card
       )
     );
   }, []);
 
-  useEffect(() => {
-    if (showSettings || (workspaceTab !== "ranked" && workspaceTab !== "verify")) {
-      return;
-    }
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || e.ctrlKey || e.metaKey)
-      ) {
-        return;
-      }
-
-      const idx = currentList.findIndex((c) => c.id === selectedCard?.id);
-      if (e.key === "j" && idx >= 0 && currentList[idx + 1]) {
-        setSelectedId(currentList[idx + 1]!.id);
-      } else if (e.key === "k" && idx > 0 && currentList[idx - 1]) {
-        setSelectedId(currentList[idx - 1]!.id);
-      } else if (selectedCard) {
-        if (e.key === "c" && selectedCard.location) {
-          confirmIncident(selectedCard.id);
-        } else if (e.key === "r") {
-          rejectIncident(selectedCard.id);
-        }
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    showSettings,
-    workspaceTab,
+  useQueueShortcuts({
+    enabled:
+      !integrations.showSettings &&
+      (workspaceTab === "ranked" || workspaceTab === "verify"),
     currentList,
     selectedCard,
-    confirmIncident,
-    rejectIncident,
-  ]);
+    onSelectId: setSelectedId,
+    onConfirm: confirmIncident,
+    onReject: rejectIncident,
+  });
 
   return {
     locale,
@@ -433,17 +293,7 @@ export function useTriageDashboard() {
     evalMetrics,
     isEvaluating,
     runTrustEval,
-    showSettings,
-    toggleSettings,
-    integrationConfig,
-    setIntegrationConfig,
-    serverIntegrationStatus,
-    integrationTestResults,
-    isTestingIntegration,
-    testIntegrations,
-    alertResultsByIncident,
-    isAlertingId,
-    sendCoordinatorAlert,
+    ...integrations,
     submitMessages,
     runSimulateNight,
     confirmIncident,

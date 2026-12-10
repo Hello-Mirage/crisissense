@@ -98,6 +98,56 @@ export function getServerIntegrationStatus(): {
   };
 }
 
+async function dispatchChannelRequest<T>(options: {
+  channel: MessagingChannel;
+  label: string;
+  messageText: string;
+  endpoint: string;
+  headers: Record<string, string>;
+  body: unknown;
+  parseError: (res: T) => string | null;
+  successDetail: string;
+}): Promise<ChannelDispatchResult> {
+  try {
+    const res = await fetchJsonWithTimeout<T>(
+      options.endpoint,
+      {
+        method: "POST",
+        headers: options.headers,
+        body: JSON.stringify(options.body),
+      },
+      10_000
+    );
+
+    const apiError = options.parseError(res);
+    if (apiError !== null) {
+      return {
+        channel: options.channel,
+        sent: false,
+        simulated: true,
+        detail: `${options.label} API error: ${apiError}`,
+        previewText: options.messageText,
+      };
+    }
+
+    return {
+      channel: options.channel,
+      sent: true,
+      simulated: false,
+      detail: options.successDetail,
+      previewText: options.messageText,
+    };
+  } catch (err: unknown) {
+    return {
+      channel: options.channel,
+      sent: false,
+      simulated: true,
+      detail: `${options.label} delivery failed (${getErrorMessage(err)}); kept preview locally.`,
+      previewText: options.messageText,
+    };
+  }
+}
+
 /**
  * Sends a test or incident alert via the Telegram Bot API, falling back to preview if unconfigured.
  */
@@ -121,50 +171,16 @@ export async function sendTelegramAlert(
     };
   }
 
-  try {
-    const endpoint = `https://api.telegram.org/bot${encodeURIComponent(
-      token!
-    )}/sendMessage`;
-
-    const res = await fetchJsonWithTimeout<TelegramResponse>(
-      endpoint,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: messageText,
-        }),
-      },
-      10_000
-    );
-
-    if (!res.ok) {
-      return {
-        channel: "telegram",
-        sent: false,
-        simulated: true,
-        detail: `Telegram API error: ${res.description ?? "rejected"}`,
-        previewText: messageText,
-      };
-    }
-
-    return {
-      channel: "telegram",
-      sent: true,
-      simulated: false,
-      detail: "Alert delivered to Telegram coordinator channel.",
-      previewText: messageText,
-    };
-  } catch (err: unknown) {
-    return {
-      channel: "telegram",
-      sent: false,
-      simulated: true,
-      detail: `Telegram delivery failed (${getErrorMessage(err)}); kept preview locally.`,
-      previewText: messageText,
-    };
-  }
+  return dispatchChannelRequest<TelegramResponse>({
+    channel: "telegram",
+    label: "Telegram",
+    messageText,
+    endpoint: `https://api.telegram.org/bot${encodeURIComponent(token!)}/sendMessage`,
+    headers: { "Content-Type": "application/json" },
+    body: { chat_id: chatId, text: messageText },
+    parseError: (res) => (res.ok ? null : res.description ?? "rejected"),
+    successDetail: "Alert delivered to Telegram coordinator channel.",
+  });
 }
 
 /**
@@ -197,53 +213,25 @@ export async function sendWhatsAppAlert(
     };
   }
 
-  try {
-    const endpoint = `https://graph.facebook.com/v21.0/${encodeURIComponent(
-      phoneId!
-    )}/messages`;
-
-    const res = await fetchJsonWithTimeout<WhatsAppResponse>(
-      endpoint,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          to: recipient,
-          type: "text",
-          text: { body: messageText },
-        }),
-      },
-      10_000
-    );
-
-    if (res.error || !res.messages?.length) {
-      return {
-        channel: "whatsapp",
-        sent: false,
-        simulated: true,
-        detail: `WhatsApp API error: ${res.error?.message ?? "rejected"}`,
-        previewText: messageText,
-      };
-    }
-
-    return {
-      channel: "whatsapp",
-      sent: true,
-      simulated: false,
-      detail: "Alert delivered to WhatsApp coordinator.",
-      previewText: messageText,
-    };
-  } catch (err: unknown) {
-    return {
-      channel: "whatsapp",
-      sent: false,
-      simulated: true,
-      detail: `WhatsApp delivery failed (${getErrorMessage(err)}); kept preview locally.`,
-      previewText: messageText,
-    };
-  }
+  return dispatchChannelRequest<WhatsAppResponse>({
+    channel: "whatsapp",
+    label: "WhatsApp",
+    messageText,
+    endpoint: `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId!)}/messages`,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: {
+      messaging_product: "whatsapp",
+      to: recipient,
+      type: "text",
+      text: { body: messageText },
+    },
+    parseError: (res) =>
+      res.error || !res.messages?.length
+        ? res.error?.message ?? "rejected"
+        : null,
+    successDetail: "Alert delivered to WhatsApp coordinator.",
+  });
 }
